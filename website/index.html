@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Leonida-4D: Synchronized Multi-Agent Egocentric-Exocentric 4D HOI &amp; Dense Geometry</title>
-  <meta name="description" content="Leonida-4D: Synchronized Multi-Agent Egocentric-Exocentric 4D Human-Object Interaction & Dense Geometry from Modern Ray-Traced Worlds. 14 pixel-locked modalities, SMPL-X/SAPIEN cross-engine bridge, and 4 quantitative benchmarks.">
+  <meta name="description" content="Leonida-4D: Synchronized Multi-Agent Egocentric-Exocentric 4D Human-Object Interaction & Dense Geometry from Modern Ray-Traced Worlds. 14 pixel-locked modalities, SMPL-X/SAPIEN cross-engine bridge with 440-rollout free-dynamics gravity verification, and 5 quantitative benchmarks.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d4ed8'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-size='13' font-weight='800'%3EL4D%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -120,10 +121,10 @@
     <div class="abstract-box">
       <h3>Abstract <span class="zh-inline">摘要</span></h3>
       <p>
-        We introduce <strong>Leonida-4D</strong>, an open-source non-invasive capture architecture, hierarchical 4D multi-agent dataset, cross-engine SMPL-X/SAPIEN re-rendering bridge, and four-pillar generalization benchmark extracted from modern ray-traced open-world environments. By intercepting the ray-reconstruction G-buffer boundary via D3D12 enhanced barriers alongside a scriptable multi-agent director, Leonida-4D produces pixel-locked <code>1920&times;1080</code> synchronized Egocentric (EGO) and calibrated Exocentric (EXO) observations with <strong>14 dense modalities</strong>&mdash;including reverse-Z metric depth, world/camera surface normals, intrinsic albedo, optical flow, skin subsurface scattering, 58-joint full-body + 30-finger 3D skeletons, colored 3D surface meshes (<code>.ply</code>), 4-level hierarchical masks (instance, zero-extra-pass 12-class anatomical body parts, bilateral L/R hands, and 6-DOF held everyday objects), mined atomic intent/control timelines, and linear float32 360&deg; HDRIs. To enable copyright-clean public distribution with physically valid hand-object contact, our differentiable <strong>Blender 4.5 + SAPIEN 3.0.3</strong> bridge retargets full 58-joint motion into parametric SMPL-X/MANO bodies illuminated by captured linear HDRIs (<code>2.19&deg;</code> arm error, <code>0.00023 px</code> drift), reconstructs <code>233.1&times;</code> tighter normal-guided canonical object surfaces (<code>0.9990</code> coherence), and applies exact-SDF contact optimization to eliminate interpenetration to <code>0.000 mm</code> on swapped open-source CAD smartphone grasps (reducing fingertip gap from <code>28.72 &rarr; 1.16 mm</code> and raising stable <code>&lt;5 mm</code> contact from <code>0% &rarr; 100%</code>). Across four controlled benchmarks, we show that Leonida-4D improves real-world <em>CORE4D</em> (CVPR 2025) segmentation while curing severe outdoor OOD collapse (<code>+17.72 pp</code>), quantifies EGO scale shift and multi-task geometry synergy, achieves <code>6.36 mm</code> / <code>100%</code> occlusion recovery under synchronized 8+EGO rigs, and diagnoses subtle asymmetries in a production SAM3 hand segmenter. All public datasets and trained models strictly enforce our everyday-HOI safety policy: any restricted violent/weapon actions are tagged <code>restricted_combat_weapon</code>, excluded from training, and withheld from public release.
+        We introduce <strong>Leonida-4D</strong>, an open-source non-invasive capture architecture, hierarchical 4D multi-agent dataset, cross-engine SMPL-X/SAPIEN re-rendering bridge, and five-pillar generalization benchmark extracted from modern ray-traced open-world environments. By intercepting the ray-reconstruction G-buffer boundary via D3D12 enhanced barriers alongside a scriptable multi-agent director, Leonida-4D produces pixel-locked <code>1920&times;1080</code> synchronized Egocentric (EGO) and calibrated Exocentric (EXO) observations with <strong>14 dense modalities</strong>&mdash;including reverse-Z metric depth, world/camera surface normals, intrinsic albedo, optical flow, skin subsurface scattering, 58-joint full-body + 30-finger 3D skeletons, colored 3D surface meshes (<code>.ply</code>), 4-level hierarchical masks (instance, zero-extra-pass 12-class anatomical body parts, bilateral L/R hands, and 6-DOF held everyday objects), mined atomic intent/control timelines, and linear float32 360&deg; HDRIs. To enable copyright-clean public distribution with physically valid hand-object contact, our differentiable <strong>Blender 4.5 + SAPIEN 3.0.3</strong> bridge retargets full 58-joint motion into parametric SMPL-X/MANO bodies illuminated by captured linear HDRIs (<code>2.19&deg;</code> arm error, <code>0.00023 px</code> drift), reconstructs <code>233.1&times;</code> tighter normal-guided canonical object surfaces (<code>0.9990</code> coherence), and applies Stage-C exact-SDF contact optimization across <strong>5 counterfactual open-CAD geometries</strong>&mdash;eliminating smartphone penetration to <code>0.000 mm</code> and proving physical grasp stability across <strong>440 SAPIEN PhysX free-dynamics gravity rollouts</strong> (<code>&minus;9.81 m/s&sup2;</code>, <code>240 Hz</code>: drop rate <code>81.4% &rarr; 9.1%</code> [<code>8.9&times;</code>], median CoM@1s <code>2426.9 &rarr; 4.91 mm</code> [<code>494&times;</code>], <code>0.0%</code> drop on Thick Action-Cam &amp; unseen Soda Can). Across five controlled benchmarks, we show that Leonida-4D improves real-world <em>CORE4D</em> (CVPR 2025) segmentation while curing severe outdoor OOD collapse (<code>+17.72 pp</code>), quantifies EGO scale shift and multi-task geometry synergy, achieves <code>6.36 mm</code> / <code>100%</code> occlusion recovery under synchronized 8+EGO rigs, diagnoses subtle asymmetries in a production SAM3 hand segmenter, and proves in a controlled <code>2&times;2</code> causal ablation that combining watertight meshes with Stage-C physics yields <strong><code>2.99&times;</code> 3D contact AUPRC</strong> and <strong><code>&minus;91.1 pp</code></strong> penetration false-contact elimination on unseen objects and lighting. All public datasets and trained models strictly enforce our everyday-HOI safety policy: any restricted violent/weapon actions are tagged <code>restricted_combat_weapon</code>, excluded from training, and withheld from public release.
       </p>
       <div class="zh-sub" style="margin-top: 10px;">
-        Leonida-4D 提出非侵入式 D3D12/NGX 光追 G-Buffer 拦截与多智能体导演编排架构，同步输出 1920&times;1080 像素级对齐的 14 维第一/第三视角（EGO+EXO）4D 日常人-物交互数据；进一步提供面向 Blender 4.5 + SAPIEN 3.0.3 的无版权争议 SMPL-X/MANO、360&deg; 线性 HDRI 与 Exact-SDF 零穿模毫米级接触优化桥接（<code>233.1&times;</code> 紧凑规范物体包围盒、<code>0.000 mm</code> 最大穿模深度、指尖贴合 <code>28.72&rarr;1.16 mm</code>）及涵盖 CORE4D (CVPR 2025) 的四项系统性泛化评测。所有公开发布与训练严格遵循内容安全策略，涉暴力/武器类动作标记为 <code>restricted_combat_weapon</code>，严禁用于训练且不予公开发布。
+        Leonida-4D 提出非侵入式 D3D12/NGX 光追 G-Buffer 拦截与多智能体导演编排架构，同步输出 1920&times;1080 像素级对齐的 14 维第一/第三视角（EGO+EXO）4D 日常人-物交互数据；进一步提供面向 Blender 4.5 + SAPIEN 3.0.3 的无版权争议 SMPL-X/MANO、360&deg; 线性 HDRI 与 Stage-C Exact-SDF 接触物理桥接（<code>233.1&times;</code> 紧凑规范物体包围盒、单手机 <code>0.000 mm</code> 穿模，5 类开源反事实 CAD 物体 440 次 PhysX 自由重力仿真掉落率 <code>81.4%&rarr;9.1%</code> [<code>8.9&times;</code>]、1s 中位质心漂移 <code>2426.9&rarr;4.91 mm</code> [<code>494&times;</code>]）以及涵盖 CORE4D (CVPR 2025) 与 2&times;2 接触因果消融（未见物体/光照 3D AUPRC <code>2.99&times;</code>、穿模假接触 <code>&minus;91.1 pp</code>）的五项系统性基准评测。所有公开发布与训练严格遵循内容安全策略，涉暴力/武器类动作标记为 <code>restricted_combat_weapon</code>，严禁用于训练且不予公开发布。
       </div>
     </div>
   </div>
@@ -595,15 +596,16 @@
             <text x="965" y="191" text-anchor="middle" font-size="10" font-weight="700" fill="var(--svg-text)">0.00023 px HDRI &middot; CAD Asset Swap</text>
           </g>
 
-          <!-- STAGE 4B: Four Quantitative Benchmarks -->
+          <!-- STAGE 4B: Five Quantitative Benchmarks -->
           <g class="arch-node" data-stage="3">
             <rect class="node-box" x="834" y="232" width="262" height="148" rx="12" fill="var(--svg-node-bench)" stroke="var(--svg-stroke)" stroke-width="1.5"/>
-            <text x="965" y="256" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">Track A: 4 Vision Benchmarks</text>
-            <text x="965" y="274" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--emerald)">Sim2Real &middot; 3D Geom &middot; Multi-View &middot; Hands</text>
-            <text x="965" y="296" text-anchor="middle" font-size="10.2" fill="var(--svg-text)">Exp 1: CORE4D Sim2Real (+17.72 pp OOD)</text>
-            <text x="965" y="315" text-anchor="middle" font-size="10.2" fill="var(--svg-text)">Exp 2: Depth &amp; Normal (5.2&times; EGO scale)</text>
-            <text x="965" y="334" text-anchor="middle" font-size="10.2" fill="var(--svg-text)">Exp 3: 8+EGO 6.36 mm &amp; SE(3) (-19.3%)</text>
-            <text x="965" y="353" text-anchor="middle" font-size="10.2" fill="var(--svg-text)">Exp 4: SAM3 Hand Stress Test (0.8891)</text>
+            <text x="965" y="253" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">Track A: 5 Vision Benchmarks</text>
+            <text x="965" y="270" text-anchor="middle" font-size="10.2" font-weight="700" fill="var(--emerald)">Sim2Real &middot; 3D Geom &middot; Multi-View &middot; Contact</text>
+            <text x="965" y="290" text-anchor="middle" font-size="10" fill="var(--svg-text)">Exp 1: CORE4D Sim2Real (+17.72 pp OOD)</text>
+            <text x="965" y="307" text-anchor="middle" font-size="10" fill="var(--svg-text)">Exp 2: Depth &amp; Normal (5.2&times; EGO scale)</text>
+            <text x="965" y="324" text-anchor="middle" font-size="10" fill="var(--svg-text)">Exp 3: 8+EGO 6.36 mm &amp; SE(3) (-19.3%)</text>
+            <text x="965" y="341" text-anchor="middle" font-size="10" fill="var(--svg-text)">Exp 4: SAM3 Hand Stress Test (0.8891)</text>
+            <text x="965" y="358" text-anchor="middle" font-size="10" font-weight="700" fill="var(--svg-stroke-accent)">Exp 5: 2&times;2 Contact (2.99&times; AUPRC, &minus;91.1 pp)</text>
           </g>
 
           <!-- Connecting Arrows -->
@@ -633,7 +635,7 @@
         </div>
         <div class="stage-card" data-stage-card="3">
           <h4>4. Dual Open-Science Tracks</h4>
-          <p>Track B copyright-free SMPL-X/SAPIEN re-renders + Track A four-pillar vision &amp; robotics benchmarks.</p>
+          <p>Track B copyright-free SMPL-X/SAPIEN + 440-rollout physics + Track A five-pillar vision &amp; contact benchmarks.</p>
         </div>
       </div>
     </div>
@@ -755,7 +757,7 @@
       <h2>Millimeter-Precision Contact Modeling &amp; Exact-SDF SAPIEN / MANO Optimization</h2>
       <div class="zh-sub">毫米级日常 4D 人-物接触物理建模、233.1&times; 紧凑规范表面融合与 Exact-SDF 零穿模 SAPIEN/MANO 优化</div>
       <p class="section-lead">
-        Beyond skeletal alignment, realistic dexterous 4D HOI demands sub-millimeter object geometry and penetration-free physical contact. Using world-space G-buffer normals (coherence <code>&gt; 0.994</code> across episodes), we fuse multi-frame canonical everyday object surfaces up to <strong><code>233.1&times;</code> tighter</strong> than coarse bounding spheres, extract 42-landmark millimeter contact, time-to-contact (TTC), and antipodal force-closure timelines, and couple open-source parametric CAD asset swapping with <strong>Exact <code>libigl</code> SDF Autograd</strong> optimization in <strong>SAPIEN 3.0.3 Vulkan RT</strong>&mdash;eliminating hand-object penetration on <code>ep03</code> CAD smartphone grasps to <strong><code>0.000 mm</code></strong> while snapping fingertip gaps from <code>28.72 &rarr; 1.16 mm</code> and lifting <code>&lt;5 mm</code> stable grasp contact from <code>0% &rarr; 100%</code>.
+        Beyond skeletal alignment, realistic dexterous 4D HOI demands sub-millimeter object geometry, penetration-free physical contact, and genuine gravity-bearing grasp stability. Using world-space G-buffer normals (coherence <code>&gt; 0.994</code> across episodes), we fuse multi-frame canonical everyday object surfaces up to <strong><code>233.1&times;</code> tighter</strong> than coarse bounding spheres, extract 42-landmark millimeter contact, time-to-contact (TTC), and antipodal force-closure timelines, and couple open-source parametric CAD asset swapping with <strong>Stage-C Exact <code>libigl</code> SDF Autograd</strong> optimization in <strong>SAPIEN 3.0.3 Vulkan RT</strong>&mdash;eliminating smartphone penetration to <strong><code>0.000 mm</code></strong> (<code>28.72 &rarr; 1.16 mm</code> fingertip gap) and validating dynamic force-closure across <strong>5 counterfactual open-CAD objects &times; 440 PhysX free-dynamics gravity rollouts</strong> (drop rate <strong><code>81.4% &rarr; 9.1%</code> [<code>8.9&times;</code>]</strong>, median CoM@1s <strong><code>2426.9 &rarr; 4.91 mm</code> [<code>494&times;</code>]</strong>).
       </p>
     </div>
 
@@ -834,14 +836,15 @@
     <div class="chart-box contact-chart-box">
       <div class="chart-box-head">
         <div>
-          <h4>Interactive Before vs. After Exact-SDF Physics QA Comparison (<code>ep03</code> CAD Smartphone)</h4>
-          <div class="chart-sub-hint">Switch between the 4-metric Before/After QA dashboard, 5-finger millimeter gap breakdown, and everyday canonical surface fusion stats</div>
+          <h4>Interactive Before vs. After Exact-SDF &amp; Free-Dynamics Physics QA Explorer</h4>
+          <div class="chart-sub-hint">Switch between the <code>ep03</code> 4-metric QA dashboard, 5-finger gap breakdown, canonical surface fusion, and 5-object 440-rollout PhysX gravity drop rates</div>
         </div>
         <div class="contact-chart-controls">
           <div class="contact-mode-pills" id="contactChartMode" role="tablist" aria-label="Physics QA chart view">
             <button class="mode-pill active" type="button" role="tab" aria-selected="true" data-mode="overview">4-Metric QA Overview</button>
             <button class="mode-pill" type="button" role="tab" aria-selected="false" data-mode="fingers">Per-Finger Gap (5 Digits)</button>
             <button class="mode-pill" type="button" role="tab" aria-selected="false" data-mode="canonical">Canonical Fusion</button>
+            <button class="mode-pill" type="button" role="tab" aria-selected="false" data-mode="gravity">Free-Dynamics Gravity</button>
           </div>
           <div class="chart-legend" id="contactChartLegend">
             <span><i style="background:#f43f5e"></i>Before (Skeleton IK)</span>
@@ -911,27 +914,154 @@
       </table>
     </div>
 
+    <!-- Counterfactual Open-CAD Swapping & 440-Rollout Free-Dynamics Gravity Verification Card -->
+    <div class="gravity-card" id="counterfactual-gravity">
+      <div class="gravity-card-head">
+        <div>
+          <div class="badge-row" style="margin-bottom:6px;">
+            <span class="mod-badge ego">COUNTERFACTUAL OPEN-CAD</span>
+            <span class="mod-badge mask">440 PHYSX ROLLOUTS</span>
+            <span class="mod-badge metric">&minus;9.81 m/s&sup2; &middot; 240 Hz &middot; 1.0 s</span>
+            <span class="mod-badge hdri">5 OBJECTS &times; 3 HDRIs</span>
+          </div>
+          <h3>Counterfactual Open-CAD Asset Swapping &amp; 440-Rollout Free-Dynamics Gravity Verification</h3>
+          <div class="zh-sub">5 类开源反事实 CAD 几何体替换与 440 次 SAPIEN 3.0.3 PhysX 自由重力动力学稳定性验证</div>
+          <p class="gravity-lead">
+            One real <code>ep03</code> trajectory (<code>22</code> frames) is swapped across <strong>5 watertight everyday CAD geometries</strong> (3 seen training shapes + 2 strictly unseen test geometries: cylindrical <em>Soda Can</em> &amp; chunky <em>Compact Tool Box</em>) and relit under all 3 captured 360&deg; linear HDRIs. Under unconstrained <strong>SAPIEN 3.0.3 PhysX gravity</strong> (<code>&minus;9.81 m/s&sup2;</code>, <code>240 Hz</code>, <code>1.0 s</code>, sweeping <code>m &isin; {0.15, 0.30} kg</code> &times; <code>&mu; &isin; {0.6, 0.9}</code> across <code>440</code> rollouts), raw Skeleton IK grasps free-fall <strong><code>81.4%</code></strong> of the time, whereas Stage-C Exact-SDF cuts drops <strong><code>8.9&times;</code></strong> to <strong><code>9.1%</code></strong> (achieving <strong><code>0.0%</code> drop</strong> on both Thick Action-Cam and unseen Soda Can) and collapses median 1 s CoM drift <strong><code>494&times;</code></strong> from <code>2426.9 &rarr; 4.91 mm</code>.
+          </p>
+        </div>
+      </div>
+
+      <!-- 4-Card Free-Dynamics Highlight Strip -->
+      <div class="diag-grid gravity-kpi-grid" role="list" aria-label="440-rollout free-dynamics gravity metrics">
+        <div class="diag-card good" role="listitem">
+          <div class="val num">81.4% &rarr; 9.1%</div>
+          <div class="lbl">PhysX Drop Rate (8.9&times; &darr;)</div>
+          <div class="desc"><code>0.0%</code> drop on both Thick Action-Cam &amp; unseen Soda Can across all 4 mass/friction regimes.</div>
+        </div>
+        <div class="diag-card good" role="listitem">
+          <div class="val num">2426.9 &rarr; 4.91 mm</div>
+          <div class="lbl">Median CoM@1s (494&times; &darr;)</div>
+          <div class="desc">Mean CoM@1s also drops <code>2605.1 &rarr; 436.2 mm</code>; raw IK free-falls while Stage-C holds fast.</div>
+        </div>
+        <div class="diag-card cyan-card" role="listitem">
+          <div class="val num">111.6&deg; &rarr; 13.4&deg;</div>
+          <div class="lbl">Rotational Drift@1s (8.4&times; &darr;)</div>
+          <div class="desc">Unseen Soda Can tumbles <code>126.3&deg;</code> under raw IK vs just <code>2.8&deg;</code> after Stage-C Exact-SDF.</div>
+        </div>
+        <div class="diag-card violet-card" role="listitem">
+          <div class="val num">0.0015 &rarr; 0.0978</div>
+          <div class="lbl">Ferrari-Canny &epsilon; (65.2&times; &uarr;)</div>
+          <div class="desc">6D wrench force-closure margin (<code>&mu;=0.9</code>; <code>0.0004 &rarr; 0.0696</code> at <code>&mu;=0.6</code>) with <code>100%</code> &lt;5 mm grasp contact.</div>
+        </div>
+      </div>
+
+      <!-- Clickable High-Res Counterfactual & Gravity Verification Figure -->
+      <figure class="fig-frame gravity-fig">
+        <div class="fig-img-wrap dark-bg lightbox-trigger" data-title="Counterfactual Open-CAD Asset Swapping & 440-Rollout SAPIEN 3.0.3 Free-Dynamics Gravity Verification" data-caption="1 real ep03 trajectory adapted via Stage-C Exact-SDF across 5 watertight everyday open-CAD geometries (Slim Smartphone, Thick Action-Cam, unseen Soda Can, Wide Mini-Tablet, unseen Compact Tool Box) under 3 captured 360° linear HDRIs (Midday Beach, Golden Hour Café, Neon Night). Across 440 SAPIEN 3.0.3 PhysX free-dynamics gravity rollouts (-9.81 m/s², 240 Hz, 1.0 s, m in {0.15, 0.30} kg, mu in {0.6, 0.9}), Drop Rate plunges 8.9x (81.4% -> 9.1%, 0.0% on Action-Cam & unseen Soda Can), Median CoM@1s drops 494x (2426.9 -> 4.91 mm), Rotational Drift drops 111.6° -> 13.4°, and 6D Ferrari-Canny force-closure margin climbs 0.0015 -> 0.0978.">
+          <img src="assets/images/fig_sapien_counterfactual_gravity.png" loading="lazy" alt="Leonida-4D Counterfactual Open-CAD Asset Swapping across 5 everyday geometries, 3 HDRIs, and 440-rollout SAPIEN 3.0.3 PhysX free-dynamics gravity verification curves">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <figcaption class="fig-caption">
+          <strong>Counterfactual Open-CAD &amp; 440-Rollout Free-Dynamics Gravity Proof:</strong> (Top) 5 watertight everyday CAD geometries adapted via Stage-C Exact-SDF with 3D SDF insets; (Middle) 3 captured 360&deg; HDRI relights &amp; unseen Soda Can before-vs-after penetration removal (<code>30.4 &rarr; 0.00 mm</code>); (Bottom) 240 Hz PhysX gravity CoM stability curves, 440-rollout Drop Rates, and 6D Ferrari-Canny force-closure margin <code>&epsilon;</code>. Click to inspect full resolution.
+        </figcaption>
+      </figure>
+
+      <!-- Exact 5-Object Free-Dynamics Gravity & Force-Closure Table -->
+      <div class="table-wrap">
+        <table class="acad-table">
+          <thead>
+            <tr>
+              <th>Counterfactual Open-CAD Object (Dims &amp; Split)</th>
+              <th>Max Pen. (mm) &darr;<br><span class="th-sub">Before &rarr; After</span></th>
+              <th>Tip Gap (mm) &darr;<br><span class="th-sub">Before &rarr; After</span></th>
+              <th>Ferrari-Canny <span class="no-upper">&epsilon; (&mu;=0.9)</span> &uarr;<br><span class="th-sub">Before &rarr; After</span></th>
+              <th>Drop Rate (%) &darr;<br><span class="th-sub">Before &rarr; After</span></th>
+              <th>Median CoM@1s (mm) &darr;<br><span class="th-sub">Before &rarr; After</span></th>
+              <th>Rot Drift@1s (&deg;) &darr;<br><span class="th-sub">Before &rarr; After</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Slim Smartphone</strong> <span class="split-pill train">Train</span><br><span class="tbl-sub">8.7&times;1.0&times;15.0 cm</span></td>
+              <td>4.98 &rarr; 3.90</td>
+              <td>25.53 &rarr; <strong>1.49</strong></td>
+              <td>0.0000 &rarr; <strong>0.0573</strong></td>
+              <td>93.2% &rarr; <strong>18.2%</strong></td>
+              <td>3445.2 &rarr; <strong>2.41</strong></td>
+              <td>117.9&deg; &rarr; <strong>21.2&deg;</strong></td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong>Thick Action-Cam</strong> <span class="split-pill train">Train</span><br><span class="tbl-sub">7.2&times;2.6&times;11.5 cm</span></td>
+              <td>10.53 &rarr; <strong class="best">0.00</strong></td>
+              <td>24.04 &rarr; <strong class="best">1.12</strong></td>
+              <td>0.0000 &rarr; <strong class="best">0.1460</strong></td>
+              <td>100.0% &rarr; <strong class="best">0.0%</strong></td>
+              <td>2415.4 &rarr; <strong class="best">1.99</strong></td>
+              <td>137.2&deg; &rarr; <strong class="best">4.7&deg;</strong></td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong>Soda Can</strong> <span class="split-pill unseen">Unseen Test</span><br><span class="tbl-sub">&Oslash;6.6&times;12.2 cm</span></td>
+              <td>30.37 &rarr; <strong class="best">0.00</strong></td>
+              <td>20.11 &rarr; <strong>1.45</strong></td>
+              <td>0.0074 &rarr; <strong class="best">0.1372</strong></td>
+              <td>100.0% &rarr; <strong class="best">0.0%</strong></td>
+              <td>3084.7 &rarr; <strong>4.46</strong></td>
+              <td>126.3&deg; &rarr; <strong class="best">2.8&deg;</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Wide Mini-Tablet</strong> <span class="split-pill train">Train</span><br><span class="tbl-sub">11.2&times;1.2&times;16.5 cm</span></td>
+              <td>6.00 &rarr; 5.32</td>
+              <td>23.89 &rarr; <strong>1.65</strong></td>
+              <td>0.0000 &rarr; <strong>0.0216</strong></td>
+              <td>22.7% &rarr; <strong>18.2%</strong></td>
+              <td>28.2 &rarr; <strong>13.27</strong></td>
+              <td>47.2&deg; &rarr; <strong>18.0&deg;</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Compact Tool Box</strong> <span class="split-pill unseen">Unseen Test</span><br><span class="tbl-sub">6.8&times;3.4&times;10.5 cm</span></td>
+              <td>15.30 &rarr; 3.46</td>
+              <td>21.56 &rarr; <strong>1.88</strong></td>
+              <td>0.0002 &rarr; <strong>0.1269</strong></td>
+              <td>90.9% &rarr; <strong>9.1%</strong></td>
+              <td>3161.1 &rarr; <strong>2.42</strong></td>
+              <td>129.4&deg; &rarr; <strong>20.1&deg;</strong></td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong>5-Object Mean (440 Rollouts)</strong><br><span class="tbl-sub">m&isin;{0.15,0.30} kg &middot; &mu;&isin;{0.6,0.9}</span></td>
+              <td>13.44 &rarr; <strong class="best">2.53</strong></td>
+              <td>23.03 &rarr; <strong class="best">1.52</strong></td>
+              <td>0.0015 &rarr; <strong class="best">0.0978</strong></td>
+              <td>81.4% &rarr; <strong class="best">9.1%</strong> <span class="delta-pill up">8.9&times;</span></td>
+              <td>2426.9 &rarr; <strong class="best">4.91</strong> <span class="delta-pill up">494&times;</span></td>
+              <td>111.6&deg; &rarr; <strong class="best">13.4&deg;</strong> <span class="delta-pill up">8.4&times;</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="physics-footnote">
-      <span><strong>Verified Solver Specs:</strong> Exact <code>libigl</code> SDF autograd median err = <code>0.0</code></span>
+      <span><strong>Verified Solver &amp; PhysX Specs:</strong> Exact <code>libigl</code> SDF autograd median err = <code>0.0</code></span>
       <span>&middot;</span>
       <span>SAPIEN 3.0.3 camera reproj drift = <code>0.00040 px</code></span>
       <span>&middot;</span>
-      <span>448&times;448 / 32 spp Vulkan RT render = <code>14.15 s</code></span>
+      <span>440 Free-Dynamics PhysX rollouts (<code>240 Hz</code>, <code>&minus;9.81 m/s&sup2;</code>, <code>1.0 s</code>, <code>m&isin;{0.15,0.30} kg</code>, <code>&mu;&isin;{0.6,0.9}</code>)</span>
       <span>&middot;</span>
       <span>Safe Everyday Canonical Objects: <code>ep03</code> Phone #1 (<code>233.1&times;</code>, coh <code>0.9990</code>), <code>ep03</code> Phone #2 (<code>125.0&times;</code>, coh <code>1.0000</code>), <code>ep04</code> Prop (<code>21.1&times;</code>, coh <code>0.9999</code>)</span>
     </div>
   </div>
 </section>
 
-<!-- ===================== 6. Four Quantitative Benchmarks ===================== -->
+<!-- ===================== 6. Five Quantitative Benchmarks ===================== -->
 <section class="section" id="benchmarks">
   <div class="container">
     <div class="section-header">
-      <div class="section-eyebrow">06 &middot; Four-Pillar Empirical Validation</div>
-      <h2>Quantitative Generalization &amp; Diagnostic Benchmarks</h2>
-      <div class="zh-sub">四项定量泛化基准评测（Sim2Real 人体分割、多任务 3D 几何、同步多视角 SE(3)、生产级 SAM3 手部压测）</div>
+      <div class="section-eyebrow">06 &middot; Five-Pillar Empirical Validation</div>
+      <h2>Five Quantitative Generalization &amp; Causal Benchmarks</h2>
+      <div class="zh-sub">五项定量泛化与因果消融基准评测（Sim2Real 人体分割、多任务 3D 几何、同步多视角 SE(3)、生产级 SAM3 手部压测、2&times;2 OBB vs Mesh 接触因果消融）</div>
       <p class="section-lead">
-        Switch across all four rigorously controlled benchmarks evaluating real-world Sim2Real transfer on <em>CORE4D</em> (CVPR 2025), multi-task dense depth &amp; normal generalization, synchronized EGO+EXO 3D triangulation and SE(3) cross-view prediction, and zero-shot stress testing of a production SAM3 hand segmentation model.
+        Switch across all five rigorously controlled benchmarks evaluating real-world Sim2Real transfer on <em>CORE4D</em> (CVPR 2025), multi-task dense depth &amp; normal generalization, synchronized EGO+EXO 3D triangulation and SE(3) cross-view prediction, zero-shot stress testing of a production SAM3 hand segmenter, and a controlled <code>2&times;2</code> causal ablation proving the necessity of watertight CAD meshes plus Stage-C Exact-SDF contact physics.
       </p>
     </div>
 
@@ -956,6 +1086,11 @@
         <span class="bench-tab-num">EXP 4 &middot; DIAGNOSTIC</span>
         <span class="bench-tab-title">SAM3 Hand Stress Test</span>
         <span class="bench-tab-stat">0.8891 Close-Up &middot; &minus;22.1 pp L/R Gap</span>
+      </button>
+      <button class="bench-tab" type="button" role="tab" aria-selected="false" data-bench="exp5">
+        <span class="bench-tab-num">EXP 5 &middot; CAUSAL 2&times;2</span>
+        <span class="bench-tab-title">OBB vs Mesh Contact</span>
+        <span class="bench-tab-stat">2.99&times; AUPRC &middot; &minus;91.1 pp FCR-Pen</span>
       </button>
     </div>
 
@@ -1419,6 +1554,152 @@
         </table>
       </div>
     </div>
+
+    <!-- ==================== TAB 5: EXP 5 ==================== -->
+    <div class="bench-pane" id="pane-exp5" role="tabpanel">
+      <div class="finding-callout violet">
+        <span class="finding-tag">CAUSAL 2&times;2</span>
+        <p>
+          Training matched <code>ConvNeXt-Small-FPN</code> contact predictors (<code>40 ep</code>, <code>seed=42</code>) exclusively on <strong>Daylight</strong> views of 3 seen shapes and evaluating strictly zero-shot on <strong><code>288</code> Unseen-Object &times; Unseen-HDRI OOD views</strong> (cylindrical <em>Soda Can</em> &amp; chunky <em>Compact Tool Box</em> under Golden Hour Sunset &amp; Neon Night) isolates a decisive <strong>super-additive causal synergy</strong>: neither watertight meshes with raw IK (Group B: <code>0.2329 AUPRC</code>, <code>11.30 mm MAE</code>) nor Stage-C physics with coarse OBBs (Group C: <code>0.2430 AUPRC</code>, <code>100% FCR-Pen</code>) suffices alone, whereas <strong>Group D (Ours: Watertight Mesh + Stage-C Exact-SDF)</strong> achieves <strong><code>2.99&times;</code> 3D AUPRC</strong> (<code>0.1659 &rarr; 0.4964</code>), <strong><code>&minus;91.1 pp</code></strong> penetration false-contact elimination (<code>100.0% &rarr; 8.86%</code>), and <strong><code>+20.6%</code></strong> generalization over single-object training (<code>D-Single</code>).
+        </p>
+      </div>
+
+      <!-- 3 Crisp Causal Callout Cards -->
+      <div class="exp5-callout-grid" role="list" aria-label="Experiment 5 key causal findings">
+        <div class="diag-card good" role="listitem">
+          <div class="val num">2.99&times;</div>
+          <div class="lbl">3D AUPRC Super-Additive Synergy</div>
+          <div class="desc"><code>0.1659 &rarr; 0.4964</code> (+<code>0.1864</code> interaction term beyond additive mesh &amp; physics main effects; +<code>0.3083</code> on 3D F1, +<code>0.2019</code> on 2D IoU).</div>
+        </div>
+        <div class="diag-card cyan-card" role="listitem">
+          <div class="val num">&minus;91.1 pp</div>
+          <div class="lbl">Penetration False-Contact Elimination</div>
+          <div class="desc"><code>FCR-Pen</code> plunges from <code>100.0%</code> (coarse OBB Groups A &amp; C) to <code>8.86%</code> across <code>7,496</code> penetrating probes; Tip Gap MAE drops <code>12.6&times;</code> (<code>7.06 &rarr; 0.56 mm</code>).</div>
+        </div>
+        <div class="diag-card violet-card" role="listitem">
+          <div class="val num">+20.6%</div>
+          <div class="lbl">Counterfactual CAD Generalization</div>
+          <div class="desc">3-shape counterfactual CAD augmentation (<code>0.4964</code>) beats single-phone <code>D-Single</code> (<code>0.4116</code>) by <code>+20.6%</code> 3D AUPRC, <code>+23.1%</code> 2D IoU, and <code>+36.7%</code> on Unseen Tool Box.</div>
+        </div>
+      </div>
+
+      <!-- Official High-Res Exp 5 Figure -->
+      <div class="bench-visuals">
+        <figure class="fig-frame" style="margin:0;">
+          <div class="fig-img-wrap dark-bg lightbox-trigger" data-title="Exp 5 · Controlled 2×2 Causal Ablation (OBB vs Watertight Mesh × Raw IK vs Stage-C Exact-SDF)" data-caption="Matched ConvNeXt-Small-FPN (40 ep, seed=42) trained on Daylight views of 3 seen shapes and evaluated zero-shot on 288 strictly unseen Soda Can & Compact Tool Box views under Golden Hour Sunset & Neon Night HDRIs. Top: 3D Contact AUPRC/F1, 2D Contact IoU, Fingertip Gap MAE, and False-Contact Rate under Penetration (FCR-Pen). Bottom: Qualitative 2D contact-region predictions showing coarse OBBs (A/C) flood the entire hand silhouette and raw-IK mesh (B) suffers severe recall collapse, while Group D (Ours) recovers crisp fingertip & palmar contact prints.">
+            <img src="assets/images/fig_exp5_obb_vs_mesh_contact.png" loading="lazy" alt="Experiment 5 controlled 2x2 causal ablation quantitative bar charts and qualitative unseen-object contact heatmap comparisons">
+            <span class="zoom-hint">Click to zoom</span>
+          </div>
+          <figcaption class="fig-caption">
+            <strong>Official Exp 5 Causal Benchmark &amp; Qualitative Heatmaps:</strong> Evaluated strictly zero-shot on <code>288</code> unseen Soda Can &amp; Compact Tool Box views under Sunset &amp; Neon Night HDRIs. Coarse OBB models (A, C) flood the whole hand (<code>100% FCR-Pen</code>); Mesh+Raw IK (B) collapses on floating raw poses; <strong>Group D (Ours)</strong> locks onto exact surface contact prints (<code>0.56 mm</code> Tip MAE, <code>0.4943</code> Sunset / <code>0.4993</code> Night AUPRC). Click to enlarge.
+          </figcaption>
+        </figure>
+      </div>
+
+      <!-- Interactive Client-Side SVG 2x2 Factorial Comparison Chart -->
+      <div class="chart-box">
+        <div class="chart-box-head">
+          <div>
+            <h4>Interactive 2&times;2 Factorial Comparison Across All 5 Experimental Groups (Hover bars for exact metrics)</h4>
+            <div class="chart-sub-hint">Strictly held-out evaluation on <code>288</code> Unseen-Object &times; Unseen-HDRI OOD views (<code>7,496</code> penetration probe vertices)</div>
+          </div>
+          <div class="chart-legend">
+            <span><i style="background:#f43f5e"></i>A: OBB+Raw</span>
+            <span><i style="background:#f59e0b"></i>B: Mesh+Raw</span>
+            <span><i style="background:#0ea5e9"></i>C: OBB+StageC</span>
+            <span><i style="background:#10b981"></i>D (Ours): Mesh+StageC</span>
+            <span><i style="background:#8b5cf6"></i>D-Single (No CF)</span>
+          </div>
+        </div>
+        <div id="chart-exp5"></div>
+      </div>
+
+      <!-- Verified 5-Group Table -->
+      <div class="table-wrap">
+        <table class="acad-table">
+          <thead>
+            <tr>
+              <th>Experimental Group (ConvNeXt-S-FPN, 40 ep)</th>
+              <th>Geometry &times; Physics</th>
+              <th>Train Views</th>
+              <th>3D AUPRC &uarr;</th>
+              <th>3D F1@0.5 &uarr;</th>
+              <th>3D Prec / Rec</th>
+              <th>2D IoU &uarr;</th>
+              <th>Tip MAE (mm) &darr;</th>
+              <th>FCR-Pen (%) &darr;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-warn">
+              <td><strong>Group A</strong> (Baseline)</td>
+              <td>Coarse OBB &times; Raw IK</td>
+              <td>288 (3 obj)</td>
+              <td>0.1659</td>
+              <td>0.2895</td>
+              <td>0.174 / 0.864</td>
+              <td>0.1891</td>
+              <td>7.06 mm</td>
+              <td class="warn-val">100.00%</td>
+            </tr>
+            <tr>
+              <td><strong>Group B</strong> (Mesh Only)</td>
+              <td>Watertight Mesh &times; Raw IK</td>
+              <td>288 (3 obj)</td>
+              <td>0.2329</td>
+              <td class="warn-val">0.1910</td>
+              <td>0.306 / 0.139</td>
+              <td class="warn-val">0.1135</td>
+              <td class="warn-val">11.30 mm</td>
+              <td>28.88%</td>
+            </tr>
+            <tr class="row-warn">
+              <td><strong>Group C</strong> (Physics Only)</td>
+              <td>Coarse OBB &times; Stage-C SDF</td>
+              <td>288 (3 obj)</td>
+              <td>0.2430</td>
+              <td>0.2811</td>
+              <td>0.164 / 1.000</td>
+              <td>0.1971</td>
+              <td>1.54 mm</td>
+              <td class="warn-val">100.00%</td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong>Group D (Ours)</strong></td>
+              <td><strong>Watertight Mesh &times; Stage-C SDF</strong></td>
+              <td>288 (3 obj)</td>
+              <td class="best">0.4964 <span class="delta-pill up">2.99&times;</span></td>
+              <td class="best">0.4909 <span class="delta-pill up">+20.1 pp</span></td>
+              <td><strong>0.556 / 0.439</strong></td>
+              <td class="best">0.3234 <span class="delta-pill up">+13.4 pp</span></td>
+              <td class="best">0.56 mm</td>
+              <td class="best">8.86% <span class="delta-pill up">&minus;91.1 pp</span></td>
+            </tr>
+            <tr>
+              <td><strong>Control D-Single</strong> (No CF-CAD)</td>
+              <td>Watertight Mesh &times; Stage-C (1 obj)</td>
+              <td>96 (1 obj)</td>
+              <td>0.4116 <span class="delta-pill down">&minus;17.1% vs D</span></td>
+              <td>0.4513</td>
+              <td>0.482 / 0.425</td>
+              <td>0.2627</td>
+              <td class="best">0.51 mm</td>
+              <td>9.45%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 2x2 Factorial Causal Decomposition Strip -->
+      <div class="causal-decomp-strip">
+        <span><strong>2&times;2 Factorial Causal Effects (A&rarr;D):</strong></span>
+        <span>Watertight Mesh Main = <code>+0.1602</code> AUPRC / <code>&minus;81.13 pp</code> FCR-Pen</span>
+        <span>&middot;</span>
+        <span>Stage-C Physics Main = <code>+0.1703</code> AUPRC / <code>&minus;8.13 mm</code> Tip MAE</span>
+        <span>&middot;</span>
+        <span>Super-Additive Interaction (<code>D&minus;B&minus;C+A</code>) = <strong><code>+0.1864</code> AUPRC</strong> / <strong><code>+0.3083</code> F1</strong> / <strong><code>+0.2019</code> 2D IoU</strong> / <strong><code>&minus;20.02 pp</code> FCR-Pen</strong></span>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -1430,7 +1711,7 @@
       <h2>Dataset Quickstart, Responsible Ethics &amp; BibTeX</h2>
       <div class="zh-sub">数据集快速上手、负责任双轨开源许可与论文引用</div>
       <p class="section-lead">
-        Start immediately with our 100% copyright-free <code>smplx_clean</code> configuration on HuggingFace, render 1080p 8-panel multi-modal showcase videos, or reproduce all four PyTorch generalization benchmarks.
+        Start immediately with our 100% copyright-free <code>smplx_clean</code> configuration on HuggingFace, render 1080p 8-panel multi-modal showcase videos, or reproduce all five PyTorch generalization &amp; causal contact benchmarks.
       </p>
     </div>
 
@@ -1474,7 +1755,10 @@ python benchmarks/exp1_sim2real_seg.py --gta6-root ./data/leonida4d --core4d-roo
 python benchmarks/exp2_multitask_depth_normal.py --gta6-root ./data/leonida4d
 
 # Exp 3: Synchronized Multi-View 3D Triangulation &amp; SE(3) Predictor
-python benchmarks/exp3_cs2_multiview_geom.py --gta6-root ./data/leonida4d</code></pre>
+python benchmarks/exp3_cs2_multiview_geom.py --gta6-root ./data/leonida4d
+
+# Exp 5: Controlled 2x2 Causal Contact Ablation (OBB vs Mesh x Raw IK vs Stage-C SDF)
+python benchmarks/exp5_contact_obb_vs_mesh.py --stage train --group D --dataset-dir ./data/counterfactual_cad --out-dir ./out/exp5</code></pre>
         </div>
 
         <!-- BibTeX Block -->

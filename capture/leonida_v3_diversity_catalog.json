@@ -1,0 +1,5718 @@
+{
+  "schema_version": "leonida4d.v3.diversity_catalog.1.0",
+  "game_target": "GTA VI (RAGE 9, build 1.0.2.1)",
+  "vicehook_version": "0.36.0",
+  "safety_policy": {
+    "weapons_or_firearms": 0,
+    "blades_or_explosives": 0,
+    "drugs_or_alcohol": 0,
+    "combat_or_violence_scenarios": 0,
+    "status": "100% safe everyday HOI verified"
+  },
+  "summary_counts": {
+    "verified_human_peds": 130,
+    "ped_strata_counts": {
+      "body_morphology_diverse": 9,
+      "cultural_skin_tone_everyday": 25,
+      "elderly_seniors": 10,
+      "fitness_athletes": 12,
+      "gloved_medical_food_service": 18,
+      "gloved_sports_riders_patrol": 20,
+      "gloved_trades_industrial": 36
+    },
+    "verified_safe_handheld_props": 116,
+    "prop_category_counts": {
+      "boxes_bags_containers": 17,
+      "cameras_audio": 7,
+      "cleaning_garden": 14,
+      "drinkware": 16,
+      "food_dining": 13,
+      "hand_tools": 15,
+      "office_stationery": 9,
+      "smartphones_tech": 15,
+      "sports_recreation": 10
+    },
+    "grasp_archetypes": 6,
+    "verified_dry_locations": 70,
+    "verified_scenarios": 59,
+    "verified_atlas_carry_work_dicts": 76,
+    "verified_natives": 63,
+    "vicelua_total_known_human_peds": 1722,
+    "vicelua_total_known_prop_am_models": 13516,
+    "vicemenu_total_known_places": 1116,
+    "vicemenu_total_known_scenarios": 1212
+  },
+  "runtime_api_findings": {
+    "vh_model_enumeration": {
+      "vh.peds": {
+        "exists": true,
+        "since": "0.35.0",
+        "returns": "{name, shown, key, addon}[] (~2,715 built-in peds + animals + add-ons)",
+        "runtime_usable_in_vicelua": true
+      },
+      "vh.vehicles": {
+        "exists": true,
+        "since": "0.35.0",
+        "returns": "{name, shown, key, addon}[] (~325 built-in vehicles + add-ons)",
+        "runtime_usable_in_vicelua": true
+      },
+      "vh.objects": {
+        "exists": false,
+        "note": "Does NOT exist in ViceHook 0.36.0. Use vh.find_model(name) for static prop catalog lookup (all 13,516+ prop_* keys are built into ViceLua.asi) and vh.world('object') / vh.nearby('object', pos, radius) to enumerate live script-handled objects (spawned props, scenario-attached handheld props, interactive doors/props)."
+      },
+      "vh.models": {
+        "exists": false,
+        "note": "Does NOT exist in ViceHook 0.36.0; use vh.find_model(name), vh.model_key(entity), and vh.model_name(key)."
+      },
+      "vh.world": {
+        "exists": true,
+        "since": "0.32.0",
+        "signature": "vh.world('ped'|'vehicle'|'object') -> Entity[]?, why?",
+        "caveat": "Only enumerates entities with a script handle (all mod-spawned peds/objects, scenario props, and a subset of ambient traffic/props; call at most once per frame for 'object')."
+      },
+      "vh.nearby": {
+        "exists": true,
+        "since": "0.32.0",
+        "signature": "vh.nearby('ped'|'vehicle'|'object', pos, radius) -> Entity[]?, why?"
+      },
+      "vh.find_model": {
+        "exists": true,
+        "since": "0.9.0",
+        "signature": "vh.find_model(name) -> uint64_key?, kind?",
+        "hash_algorithm": "Low 64 bits of MurmurHash3 x64_128 (seed=0) of lowercase model name"
+      }
+    },
+    "ped_appearance_and_protagonist_strategy": {
+      "recommended_architecture": "dual_spawned_custom_focal_actors",
+      "why_dual_spawn_beats_player_model_swap": [
+        "PLAYER::SET_PLAYER_MODEL (0x895CEAF912BFC7FF) is a NO-OP in GTA VI 1.0.2.1 (queues into an unread buffer; never called by game scripts).",
+        "vh.change_model(key) and vh.back_to_own() REQUIRE ViceMenu.asi and return false in headless ViceLua.asi.",
+        "_UNNAMED::VI_CHANGE_PLAYER_PED (0x0AB768C90340657C) mutates active protagonist state and risks corrupting saves with the wrong lead.",
+        "Spawning two custom diverse peds (actor_1 + actor_2) via vh.spawn_ped(key, pos, heading) while hiding/freezing the protagonist (ENTITY::SET_ENTITY_VISIBLE(me, false)) works 100% natively in ViceLua.asi, supports up to 120 script-owned peds, avoids all save corruption, and provides full diversity of hand skin tones (Fitzpatrick I-VI via MetaPed randomization on every spawn), body morphologies (xxl/heavy/athletic/average), ages, genders, and gloved/workwear hands for BOTH focal actors."
+      ],
+      "gta5_variation_natives_absent": [
+        "PED::SET_PED_COMPONENT_VARIATION",
+        "PED::SET_PED_RANDOM_COMPONENT_VARIATION",
+        "PED::GET_NUMBER_OF_PED_DRAWABLE_VARIATIONS",
+        "PED::SET_PED_PROP_INDEX",
+        "PED::SET_PED_DEFAULT_COMPONENT_VARIATION",
+        "OBJECT::CREATE_OBJECT",
+        "PED::CREATE_PED",
+        "TASK::TASK_PLAY_ANIM",
+        "TASK::TASK_PLAY_ANIM_ADVANCED"
+      ],
+      "rage9_clothing_and_body_apis": {
+        "vh.ped_worn": "vh.ped_worn(ped) -> {item: hash, category: hash}[]? (since 0.28.1; inspects worn clothing & glove/accessory pieces at runtime)",
+        "vh.ped_worn_keys": "vh.ped_worn_keys(ped) -> {item, category, key?: 12-byte string}[]? (since 0.29.2; extract reusable 12-byte piece keys from spawned gloved/work peds to equip onto matching-body peds)",
+        "vh.ped_worn_equip": "vh.ped_worn_equip(ped, key12) -> bool?, why? (since 0.29.2; equips a 12-byte piece key; blocks Lua up to 420 frames while streaming)",
+        "vh.ped_worn_remove": "vh.ped_worn_remove(ped, item) -> bool?, why? (since 0.28.1)",
+        "vh.ped_worn_remove_categories": "vh.ped_worn_remove_categories(ped, categories) -> bool?, why? (since 0.28.1)",
+        "vh.ped_body": "vh.ped_body(ped) -> {id: hash, value: number}[]? (since 0.28.1; reads MetaPed body morph sliders)",
+        "vh.ped_body_set": "vh.ped_body_set(ped, id, value[-10..10]) -> bool?, why? (since 0.28.1; dynamically perturbs body morphology)"
+      },
+      "metaped_randomization_note": "Each call to vh.spawn_ped(key, pos, heading) on GTA VI's *_mixed_* ambient/service MetaPeds automatically randomizes head/face, Fitzpatrick skin tone, hair, and outfit/glove variations from the archetype pool — spawning multiple instances of the same model yields distinct skin tones and outfits without needing GTA V's removed SET_PED_RANDOM_COMPONENT_VARIATION."
+    },
+    "animation_playback_capabilities": {
+      "vh.anim.play": {
+        "signature": "vh.anim.play(ped, dict, clip, {loop?: bool, duration?: int_ms, blend_in?: float, blend_out?: float}) -> ok, why",
+        "upperbody_flag_supported": false,
+        "behavior": "Clears active ped task and plays full-body clip; loops loading retry while why == 'loading'."
+      },
+      "additive_upperbody_override": {
+        "api": "vh.bones(ped, list) (since 0.32.0)",
+        "capability": "Applies per-frame additive bone rotations/translations/scales on top of ANY running locomotion, scenario, or clip animation (up to 512 simultaneous bone overrides across all mods) — ideal for upper-body reaching, arm extension, and hand/wrist pose shaping during collaborative handovers while lower body stands or walks."
+      },
+      "anim_scenes": {
+        "api": "vh.anim_scene.{make, bind, start, enter, state, set_bool/int/float/hash, release} (since 0.30.0)",
+        "note": "Runs multi-actor .zas state machines via TASK::TASK_ENTER_ANIM_SCENE (0xF9BD99BB3DCD64FD)."
+      }
+    }
+  },
+  "rage9_bone_tags": {
+    "formula": "boneTag = (ElfHash(UPPER_NAME) % 0xFE8F) + 0x170",
+    "critical_warning": "GTA V's SKEL_R_HAND (0xDEAD) and SKEL_L_HAND (0x49D9) are INVALID in GTA VI RAGE 9! Passing 0xDEAD to PED::GET_PED_BONE_INDEX fails and falls back to root/pelvis. Always use 0x590E (SKEL_R_HAND) and 0x872E (SKEL_L_HAND).",
+    "verified_bones": {
+      "SKEL_ROOT": {
+        "tag_hex": "0xF936",
+        "tag_dec": 63798
+      },
+      "SKEL_PELVIS": {
+        "tag_hex": "0xDB88",
+        "tag_dec": 56200
+      },
+      "SKEL_SPINE_ROOT": {
+        "tag_hex": "0x2D31",
+        "tag_dec": 11569
+      },
+      "SKEL_SPINE2": {
+        "tag_hex": "0x384C",
+        "tag_dec": 14412
+      },
+      "SKEL_SPINE3": {
+        "tag_hex": "0x384D",
+        "tag_dec": 14413
+      },
+      "SKEL_HEAD": {
+        "tag_hex": "0x5226",
+        "tag_dec": 21030
+      },
+      "SKEL_L_UPPERARM": {
+        "tag_hex": "0x93F1",
+        "tag_dec": 37873
+      },
+      "SKEL_L_FOREARM": {
+        "tag_hex": "0xD1AB",
+        "tag_dec": 53675
+      },
+      "SKEL_L_HAND": {
+        "tag_hex": "0x872E",
+        "tag_dec": 34606
+      },
+      "SKEL_R_UPPERARM": {
+        "tag_hex": "0xB3F1",
+        "tag_dec": 46065
+      },
+      "SKEL_R_FOREARM": {
+        "tag_hex": "0xD3AB",
+        "tag_dec": 54187
+      },
+      "SKEL_R_HAND": {
+        "tag_hex": "0x590E",
+        "tag_dec": 22798
+      },
+      "SKEL_L_FINGER00": {
+        "tag_hex": "0xA1BB",
+        "tag_dec": 41403
+      },
+      "SKEL_L_FINGER10": {
+        "tag_hex": "0xA16B",
+        "tag_dec": 41323
+      },
+      "SKEL_R_FINGER00": {
+        "tag_hex": "0x41BB",
+        "tag_dec": 16827
+      },
+      "SKEL_R_FINGER10": {
+        "tag_hex": "0x416B",
+        "tag_dec": 16747
+      }
+    }
+  },
+  "verified_natives": {
+    "ENTITY::DOES_ENTITY_EXIST": {
+      "native": "ENTITY::DOES_ENTITY_EXIST",
+      "hash": "0xD1F0E9882BD42914",
+      "return_type": "BOOL",
+      "params": [
+        "Entity p0"
+      ],
+      "param_count": 1,
+      "confidence": "corroborated, not checked in game"
+    },
+    "ENTITY::GET_ENTITY_COORDS": {
+      "native": "ENTITY::GET_ENTITY_COORDS",
+      "hash": "0x6C660BB25792A0F9",
+      "return_type": "Vector3",
+      "params": [
+        "Entity p0",
+        "BOOL p1"
+      ],
+      "param_count": 2,
+      "confidence": "verified-medium"
+    },
+    "ENTITY::SET_ENTITY_COORDS": {
+      "native": "ENTITY::SET_ENTITY_COORDS",
+      "hash": "0xF9F5FD94F97BC258",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Vector3 p1",
+        "BOOL p2",
+        "BOOL p3",
+        "BOOL p4",
+        "BOOL p5",
+        "float p6"
+      ],
+      "param_count": 7,
+      "confidence": "verified-medium"
+    },
+    "ENTITY::GET_ENTITY_HEADING": {
+      "native": "ENTITY::GET_ENTITY_HEADING",
+      "hash": "0x91D0AAF83DCF226A",
+      "return_type": "float",
+      "params": [
+        "Entity p0"
+      ],
+      "param_count": 1,
+      "confidence": "corroborated, not checked in game"
+    },
+    "ENTITY::SET_ENTITY_HEADING": {
+      "native": "ENTITY::SET_ENTITY_HEADING",
+      "hash": "0xBA3B9AE430D463F9",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "float p1"
+      ],
+      "param_count": 2,
+      "confidence": "corroborated, not checked in game"
+    },
+    "ENTITY::GET_ENTITY_ROTATION": {
+      "native": "ENTITY::GET_ENTITY_ROTATION",
+      "hash": "0x3CD34B701F635079",
+      "return_type": "Vector3",
+      "params": [
+        "Entity p0",
+        "int p1"
+      ],
+      "param_count": 2,
+      "confidence": "verified-medium"
+    },
+    "ENTITY::GET_ENTITY_FORWARD_VECTOR": {
+      "native": "ENTITY::GET_ENTITY_FORWARD_VECTOR",
+      "hash": "0xA44F6468DBED263F",
+      "return_type": "Vector3",
+      "params": [
+        "Entity p0"
+      ],
+      "param_count": 1,
+      "confidence": "corroborated, not checked in game"
+    },
+    "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS": {
+      "native": "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS",
+      "hash": "0x4F1ED7B7E7660CD7",
+      "return_type": "Vector3",
+      "params": [
+        "Entity p0",
+        "Vector3 p1"
+      ],
+      "param_count": 2,
+      "confidence": "verified-high"
+    },
+    "ENTITY::FREEZE_ENTITY_POSITION": {
+      "native": "ENTITY::FREEZE_ENTITY_POSITION",
+      "hash": "0x294E68AB82610485",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "BOOL p1"
+      ],
+      "param_count": 2,
+      "confidence": "corroborated, not checked in game"
+    },
+    "ENTITY::SET_ENTITY_VISIBLE": {
+      "native": "ENTITY::SET_ENTITY_VISIBLE",
+      "hash": "0x37B27ED0E86B4B03",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "BOOL p1"
+      ],
+      "param_count": 2,
+      "confidence": "corroborated, not checked in game"
+    },
+    "ENTITY::SET_ENTITY_COLLISION": {
+      "native": "ENTITY::SET_ENTITY_COLLISION",
+      "hash": "0xF6BAC47309907DF6",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "BOOL p1",
+        "BOOL p2",
+        "BOOL p3"
+      ],
+      "param_count": 4,
+      "confidence": "corroborated, not checked in game"
+    },
+    "ENTITY::ATTACH_ENTITY_TO_ENTITY": {
+      "native": "ENTITY::ATTACH_ENTITY_TO_ENTITY",
+      "hash": "0x54F86920946442C7",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Entity p1",
+        "int p2",
+        "Vector3 p3",
+        "Vector3 p4",
+        "BOOL p5",
+        "BOOL p6",
+        "BOOL p7",
+        "BOOL p8",
+        "int p9"
+      ],
+      "param_count": 10,
+      "confidence": "corroborated, not checked in game"
+    },
+    "ENTITY::DETACH_ENTITY": {
+      "native": "ENTITY::DETACH_ENTITY",
+      "hash": "0x4071352C9B321629",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "BOOL p1",
+        "BOOL p2"
+      ],
+      "param_count": 3,
+      "confidence": "corroborated, not checked in game"
+    },
+    "ENTITY::GET_ENTITY_ATTACHED_TO": {
+      "native": "ENTITY::GET_ENTITY_ATTACHED_TO",
+      "hash": "0x75A99B7EA928EC77",
+      "return_type": "Entity",
+      "params": [
+        "Entity p0"
+      ],
+      "param_count": 1,
+      "confidence": "corroborated, not checked in game"
+    },
+    "ENTITY::IS_ENTITY_ATTACHED": {
+      "native": "ENTITY::IS_ENTITY_ATTACHED",
+      "hash": "0x40A63F48119529C5",
+      "return_type": "BOOL",
+      "params": [
+        "Entity p0"
+      ],
+      "param_count": 1,
+      "confidence": "corroborated, not checked in game"
+    },
+    "ENTITY::IS_ENTITY_ATTACHED_TO_ENTITY": {
+      "native": "ENTITY::IS_ENTITY_ATTACHED_TO_ENTITY",
+      "hash": "0x6B68FAC1EAB5C3AD",
+      "return_type": "BOOL",
+      "params": [
+        "Entity p0",
+        "Entity p1"
+      ],
+      "param_count": 2,
+      "confidence": "corroborated, not checked in game"
+    },
+    "ENTITY::VI_GET_ENTITY_BOUNDING_BOX": {
+      "native": "ENTITY::VI_GET_ENTITY_BOUNDING_BOX",
+      "hash": "0x5BEB396E809C3855",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Any p1",
+        "Any p2"
+      ],
+      "param_count": 3,
+      "confidence": "verified-descriptive"
+    },
+    "ENTITY::IS_ENTITY_PLAYING_ANIM": {
+      "native": "ENTITY::IS_ENTITY_PLAYING_ANIM",
+      "hash": "0x593B6EB7211B62A3",
+      "return_type": "BOOL",
+      "params": [
+        "Entity p0",
+        "int p1",
+        "int p2",
+        "int p3"
+      ],
+      "param_count": 4,
+      "confidence": "corroborated, not checked in game"
+    },
+    "ENTITY::STOP_ENTITY_ANIM": {
+      "native": "ENTITY::STOP_ENTITY_ANIM",
+      "hash": "0x79216EA6879A6E26",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "int p1",
+        "int p2",
+        "float p3"
+      ],
+      "param_count": 4,
+      "confidence": "corroborated, not checked in game"
+    },
+    "PED::GET_PED_BONE_INDEX": {
+      "native": "PED::GET_PED_BONE_INDEX",
+      "hash": "0x41A551CEC0BD72F7",
+      "return_type": "int",
+      "params": [
+        "Entity p0",
+        "int p1"
+      ],
+      "param_count": 2,
+      "confidence": "corroborated, not checked in game"
+    },
+    "PED::GET_PED_BONE_COORDS": {
+      "native": "PED::GET_PED_BONE_COORDS",
+      "hash": "0xBF1794B1E83F8039",
+      "return_type": "Vector3",
+      "params": [
+        "Entity p0",
+        "int p1",
+        "Vector3 p2"
+      ],
+      "param_count": 3,
+      "confidence": "corroborated, not checked in game"
+    },
+    "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS": {
+      "native": "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS",
+      "hash": "0x9268240B607556B2",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "BOOL p1"
+      ],
+      "param_count": 2,
+      "confidence": "corroborated, not checked in game"
+    },
+    "PED::SET_PED_KEEP_TASK": {
+      "native": "PED::SET_PED_KEEP_TASK",
+      "hash": "0xF043FD1068E2C789",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "BOOL p1"
+      ],
+      "param_count": 2,
+      "confidence": "corroborated, not checked in game"
+    },
+    "PED::IS_PED_USING_ANY_SCENARIO": {
+      "native": "PED::IS_PED_USING_ANY_SCENARIO",
+      "hash": "0x7F07AEBCA854B5CF",
+      "return_type": "BOOL",
+      "params": [
+        "Entity p0",
+        "BOOL p1"
+      ],
+      "param_count": 2,
+      "confidence": "corroborated, not checked in game"
+    },
+    "PED::DROP_AMBIENT_PROP": {
+      "native": "PED::DROP_AMBIENT_PROP",
+      "hash": "0x16949799D9A3FD3A",
+      "return_type": "void",
+      "params": [
+        "Entity p0"
+      ],
+      "param_count": 1,
+      "confidence": "inferred-medium, not checked in game"
+    },
+    "PED::PLAY_FACIAL_ANIM": {
+      "native": "PED::PLAY_FACIAL_ANIM",
+      "hash": "0x5363FF121E19A357",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "int p1",
+        "int p2"
+      ],
+      "param_count": 3,
+      "confidence": "corroborated, not checked in game"
+    },
+    "PLAYER::PLAYER_PED_ID": {
+      "native": "PLAYER::PLAYER_PED_ID",
+      "hash": "0x6471F11FF69D8A77",
+      "return_type": "Entity",
+      "params": [],
+      "param_count": 0,
+      "confidence": "verified-medium"
+    },
+    "PLAYER::SET_PLAYER_MODEL": {
+      "native": "PLAYER::SET_PLAYER_MODEL",
+      "hash": "0x895CEAF912BFC7FF",
+      "return_type": "void",
+      "params": [
+        "int p0",
+        "Hash p1",
+        "BOOL p2"
+      ],
+      "param_count": 3,
+      "confidence": "corroborated, not checked in game"
+    },
+    "PLAYER::VI_CREATE_OUTFIT_COLLECTION": {
+      "native": "PLAYER::VI_CREATE_OUTFIT_COLLECTION",
+      "hash": "0xF3C87E2F9F2FF6B1",
+      "return_type": "int",
+      "params": [],
+      "param_count": 0,
+      "confidence": "verified-descriptive"
+    },
+    "_UNNAMED::VI_CHANGE_PLAYER_PED": {
+      "native": "_UNNAMED::VI_CHANGE_PLAYER_PED",
+      "hash": "0x0AB768C90340657C",
+      "return_type": "BOOL",
+      "params": [
+        "int p0",
+        "Entity p1",
+        "BOOL p2",
+        "BOOL p3",
+        "BOOL p4"
+      ],
+      "param_count": 5,
+      "confidence": "verified-descriptive"
+    },
+    "_UNNAMED::VI_COPY_PED_OUTFIT_TO_COLLECTION": {
+      "native": "_UNNAMED::VI_COPY_PED_OUTFIT_TO_COLLECTION",
+      "hash": "0xB50C7619AE6B8700",
+      "return_type": "BOOL",
+      "params": [
+        "Entity p0",
+        "int p1"
+      ],
+      "param_count": 2,
+      "confidence": "verified-descriptive"
+    },
+    "_UNNAMED::VI_IS_OUTFIT_LOOK_LOADED": {
+      "native": "_UNNAMED::VI_IS_OUTFIT_LOOK_LOADED",
+      "hash": "0xFCB8DFE9665755DB",
+      "return_type": "BOOL",
+      "params": [
+        "Any p0",
+        "int p1"
+      ],
+      "param_count": 2,
+      "confidence": "verified-descriptive"
+    },
+    "_UNNAMED::VI_REMOVE_CLOTHING_FROM_PED": {
+      "native": "_UNNAMED::VI_REMOVE_CLOTHING_FROM_PED",
+      "hash": "0xD91AA37E72B91618",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "int p1"
+      ],
+      "param_count": 2,
+      "confidence": "inferred-descriptive, not checked in game"
+    },
+    "MISC::VI_GET_PED_OUTFIT": {
+      "native": "MISC::VI_GET_PED_OUTFIT",
+      "hash": "0xC876053467457493",
+      "return_type": "int",
+      "params": [
+        "Entity p0"
+      ],
+      "param_count": 1,
+      "confidence": "inferred-descriptive, not checked in game"
+    },
+    "OBJECT::VI_CREATE_OBJECT_ASYNC": {
+      "native": "OBJECT::VI_CREATE_OBJECT_ASYNC",
+      "hash": "0xB5D931480F975EE7",
+      "return_type": "Any",
+      "params": [
+        "Any p0",
+        "Vector3 p1",
+        "BOOL p2",
+        "BOOL p3",
+        "Any p4",
+        "BOOL p5",
+        "BOOL p6",
+        "int p7",
+        "Any p8",
+        "int p9"
+      ],
+      "param_count": 10,
+      "confidence": "inferred-medium, not checked in game"
+    },
+    "OBJECT::PLACE_OBJECT_ON_GROUND_PROPERLY": {
+      "native": "OBJECT::PLACE_OBJECT_ON_GROUND_PROPERLY",
+      "hash": "0x11DF055CA757AF15",
+      "return_type": "BOOL",
+      "params": [
+        "Entity p0",
+        "BOOL p1",
+        "BOOL p2"
+      ],
+      "param_count": 3,
+      "confidence": "corroborated, not checked in game"
+    },
+    "OBJECT::DELETE_OBJECT": {
+      "native": "OBJECT::DELETE_OBJECT",
+      "hash": "0x78DD3D9C6CE6EBD9",
+      "return_type": "void",
+      "params": [
+        "Any p0"
+      ],
+      "param_count": 1,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::CLEAR_PED_TASKS": {
+      "native": "TASK::CLEAR_PED_TASKS",
+      "hash": "0xE9500D321E10C3ED",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "BOOL p1",
+        "BOOL p2"
+      ],
+      "param_count": 3,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::CLEAR_PED_TASKS_IMMEDIATELY": {
+      "native": "TASK::CLEAR_PED_TASKS_IMMEDIATELY",
+      "hash": "0x834CDF67555CB075",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "BOOL p1",
+        "BOOL p2"
+      ],
+      "param_count": 3,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::CLEAR_PED_SECONDARY_TASK": {
+      "native": "TASK::CLEAR_PED_SECONDARY_TASK",
+      "hash": "0x06DF28F8E8931309",
+      "return_type": "void",
+      "params": [
+        "Entity p0"
+      ],
+      "param_count": 1,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::TASK_STAND_STILL": {
+      "native": "TASK::TASK_STAND_STILL",
+      "hash": "0x126CE6A66E641EC1",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "int p1"
+      ],
+      "param_count": 2,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::TASK_GO_TO_ENTITY": {
+      "native": "TASK::TASK_GO_TO_ENTITY",
+      "hash": "0x14F2E77D95F8EDBA",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Entity p1",
+        "int p2",
+        "float p3",
+        "float p4"
+      ],
+      "param_count": 5,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::TASK_GO_TO_COORD_ANY_MEANS": {
+      "native": "TASK::TASK_GO_TO_COORD_ANY_MEANS",
+      "hash": "0x8705C177A43BB734",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Vector3 p1",
+        "float p2",
+        "Entity p3",
+        "BOOL p4",
+        "Hash p5",
+        "float p6"
+      ],
+      "param_count": 7,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::TASK_GO_STRAIGHT_TO_COORD": {
+      "native": "TASK::TASK_GO_STRAIGHT_TO_COORD",
+      "hash": "0xB0E190742894A84B",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "float p1",
+        "float p2",
+        "float p3",
+        "float p4",
+        "Any p5",
+        "int p6",
+        "Any p7",
+        "float p8",
+        "float p9",
+        "int p10"
+      ],
+      "param_count": 11,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::TASK_GO_STRAIGHT_TO_COORD_RELATIVE_TO_ENTITY": {
+      "native": "TASK::TASK_GO_STRAIGHT_TO_COORD_RELATIVE_TO_ENTITY",
+      "hash": "0x1FBF2ED19E1C9F48",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Entity p1",
+        "Vector3 p2",
+        "float p3",
+        "int p4",
+        "int p5"
+      ],
+      "param_count": 6,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::TASK_FOLLOW_TO_OFFSET_OF_ENTITY": {
+      "native": "TASK::TASK_FOLLOW_TO_OFFSET_OF_ENTITY",
+      "hash": "0xCA847381CFB51BD1",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Entity p1",
+        "Vector3 p2",
+        "float p3",
+        "int p4",
+        "float p5",
+        "BOOL p6",
+        "BOOL p7",
+        "BOOL p8",
+        "BOOL p9",
+        "BOOL p10"
+      ],
+      "param_count": 11,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::TASK_GOTO_ENTITY_OFFSET": {
+      "native": "TASK::TASK_GOTO_ENTITY_OFFSET",
+      "hash": "0x021421D81C64B00B",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Entity p1",
+        "int p2",
+        "float p3",
+        "float p4",
+        "float p5",
+        "int p6"
+      ],
+      "param_count": 7,
+      "confidence": "inferred-medium, not checked in game"
+    },
+    "TASK::TASK_TURN_PED_TO_FACE_ENTITY": {
+      "native": "TASK::TASK_TURN_PED_TO_FACE_ENTITY",
+      "hash": "0xEEACAC53A52DC2BF",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Entity p1",
+        "int p2",
+        "float p3",
+        "float p4",
+        "float p5"
+      ],
+      "param_count": 6,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::TASK_TURN_PED_TO_FACE_COORD": {
+      "native": "TASK::TASK_TURN_PED_TO_FACE_COORD",
+      "hash": "0xF53C7A8EE2256CF5",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Vector3 p1",
+        "int p2"
+      ],
+      "param_count": 3,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::TASK_ACHIEVE_HEADING": {
+      "native": "TASK::TASK_ACHIEVE_HEADING",
+      "hash": "0x6780E0C26C46C5C8",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "float p1",
+        "int p2"
+      ],
+      "param_count": 3,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::TASK_START_SCENARIO_IN_PLACE_HASH": {
+      "native": "TASK::TASK_START_SCENARIO_IN_PLACE_HASH",
+      "hash": "0xEDD6EAB0ADB4ABC9",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Hash p1",
+        "int p2",
+        "BOOL p3",
+        "Hash p4",
+        "float p5",
+        "BOOL p6"
+      ],
+      "param_count": 7,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::TASK_START_SCENARIO_AT_POSITION": {
+      "native": "TASK::TASK_START_SCENARIO_AT_POSITION",
+      "hash": "0xCB50C32EB2E09E03",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Hash p1",
+        "Vector3 p2",
+        "float p3",
+        "int p4",
+        "BOOL p5",
+        "BOOL p6",
+        "int p7",
+        "float p8",
+        "BOOL p9"
+      ],
+      "param_count": 10,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::VI_TASK_LOOK_AT": {
+      "native": "TASK::VI_TASK_LOOK_AT",
+      "hash": "0x794E332BFAC1C285",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Any p1",
+        "Any p2",
+        "int p3",
+        "BOOL p4",
+        "int p5",
+        "Any p6"
+      ],
+      "param_count": 7,
+      "confidence": "inferred-descriptive, not checked in game"
+    },
+    "TASK::TASK_CLEAR_LOOK_AT": {
+      "native": "TASK::TASK_CLEAR_LOOK_AT",
+      "hash": "0x4E646976F07FB0E2",
+      "return_type": "void",
+      "params": [
+        "Entity p0"
+      ],
+      "param_count": 1,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::VI_TASK_FOLLOW_AND_CONVERSE_WITH_PED": {
+      "native": "TASK::VI_TASK_FOLLOW_AND_CONVERSE_WITH_PED",
+      "hash": "0x18C6D4AAB7600333",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Entity p1",
+        "BOOL p2",
+        "BOOL p3",
+        "float p4",
+        "float p5",
+        "Any p6",
+        "float p7",
+        "float p8",
+        "float p9",
+        "float p10",
+        "int p11",
+        "Entity p12"
+      ],
+      "param_count": 13,
+      "confidence": "inferred-descriptive, not checked in game"
+    },
+    "TASK::PLAY_ENTITY_SCRIPTED_ANIM": {
+      "native": "TASK::PLAY_ENTITY_SCRIPTED_ANIM",
+      "hash": "0xB818030E885E113A",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "Any p1"
+      ],
+      "param_count": 2,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::STOP_ANIM_PLAYBACK": {
+      "native": "TASK::STOP_ANIM_PLAYBACK",
+      "hash": "0x2DC73A2E11F7366D",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "int p1",
+        "BOOL p2"
+      ],
+      "param_count": 3,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::STOP_ANIM_TASK": {
+      "native": "TASK::STOP_ANIM_TASK",
+      "hash": "0x2BF15FF56800C95E",
+      "return_type": "void",
+      "params": [
+        "Entity p0",
+        "int p1",
+        "int p2",
+        "float p3"
+      ],
+      "param_count": 4,
+      "confidence": "corroborated, not checked in game"
+    },
+    "TASK::TASK_ENTER_ANIM_SCENE": {
+      "native": "TASK::TASK_ENTER_ANIM_SCENE",
+      "hash": "0xF9BD99BB3DCD64FD",
+      "return_type": "Any",
+      "params": [
+        "Entity p0",
+        "Any p1"
+      ],
+      "param_count": 2,
+      "confidence": "corroborated, not checked in game"
+    },
+    "STREAMING::DOES_ANIM_DICT_EXIST": {
+      "native": "STREAMING::DOES_ANIM_DICT_EXIST",
+      "hash": "0xF280EAF2AC80BB34",
+      "return_type": "BOOL",
+      "params": [
+        "int p0"
+      ],
+      "param_count": 1,
+      "confidence": "corroborated, not checked in game"
+    },
+    "STREAMING::REQUEST_ANIM_DICT": {
+      "native": "STREAMING::REQUEST_ANIM_DICT",
+      "hash": "0xCDE06B4B579D5D52",
+      "return_type": "void",
+      "params": [
+        "int p0"
+      ],
+      "param_count": 1,
+      "confidence": "corroborated, not checked in game"
+    },
+    "STREAMING::HAS_ANIM_DICT_LOADED": {
+      "native": "STREAMING::HAS_ANIM_DICT_LOADED",
+      "hash": "0xFF64BF35D8009017",
+      "return_type": "BOOL",
+      "params": [
+        "int p0"
+      ],
+      "param_count": 1,
+      "confidence": "corroborated, not checked in game"
+    },
+    "STREAMING::REMOVE_ANIM_DICT": {
+      "native": "STREAMING::REMOVE_ANIM_DICT",
+      "hash": "0xAC5CC2B9B89CEBAF",
+      "return_type": "void",
+      "params": [
+        "int p0"
+      ],
+      "param_count": 1,
+      "confidence": "corroborated, not checked in game"
+    }
+  },
+  "ped_catalog": [
+    {
+      "model_name": "s_m_x_aa_genmechanic_00",
+      "model_key": "0x203B84A16BA6BC77",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Auto mechanic (shop gloves/workwear)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_genmech_00",
+      "model_key": "0x8B334A8E4B5B476B",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "General mechanic (grease/work gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_genmech_00",
+      "model_key": "0xB6B7E5184CB63070",
+      "stratum": "gloved_trades_industrial",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Female mechanic (workwear/gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_constructionworker_00",
+      "model_key": "0x939E9A80FE0701D5",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Construction worker (hi-vis/work gloves/hardhat)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_construction_uniform_mixed_mid_00",
+      "model_key": "0xF4EFA315032D7C0A",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Construction uniform crew (mixed skin tones)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_constructionsupervisor_00",
+      "model_key": "0x92C207AADD3F8994",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Construction site supervisor",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_contractor_00",
+      "model_key": "0x562F1C8B273BBE42",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "General contractor / tradesperson",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_utilitiesworker_00",
+      "model_key": "0x98FA314751EE7262",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Utilities / electrical line worker (insulated work gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_municipalworker_00",
+      "model_key": "0xF250E0328349F344",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Municipal public works crew",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_municipalworkerservice_00",
+      "model_key": "0x96B7404678FAF4D4",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Municipal service technician",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_factoryworker_00",
+      "model_key": "0xD715E9B8C84BDE81",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Factory floor operator",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_factoryworkerskilled_00",
+      "model_key": "0xD072F10E0A40E8DB",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Skilled industrial / welding technician",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_factoryworker_00",
+      "model_key": "0x7FBA50C04A3641E6",
+      "stratum": "gloved_trades_industrial",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Female factory floor operator",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_warehouseworker_00",
+      "model_key": "0x0A9C6CB85D6DCE81",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Warehouse logistics handler (grip gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_warehouseworker_00",
+      "model_key": "0x29579656FC2E790B",
+      "stratum": "gloved_trades_industrial",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Female warehouse logistics handler",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_dockworker_00",
+      "model_key": "0x5C112C5E731C43FB",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Port / dock stevedore (heavy work gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_dockworker_00",
+      "model_key": "0x3E23F87473452878",
+      "stratum": "gloved_trades_industrial",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Female dock worker",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_sanitationworker_00",
+      "model_key": "0xAD4901E0E1AB2476",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Sanitation crew (protective utility gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_sanitationworker_00",
+      "model_key": "0xAAE2B7D694A2EB9A",
+      "stratum": "gloved_trades_industrial",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Female sanitation crew",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_industrialcleaner_00",
+      "model_key": "0x857535FDF6753B1B",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Industrial cleaner (chemical/rubber gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_industrialcleaner_00",
+      "model_key": "0xD9A99F4F74076035",
+      "stratum": "gloved_trades_industrial",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Female industrial cleaner (rubber gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_cleaner_00",
+      "model_key": "0xCB47B2D85B65C0B5",
+      "stratum": "gloved_trades_industrial",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Commercial cleaner / custodian",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_landscaper_00",
+      "model_key": "0xD2820169E9A132E2",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Landscaper / gardener (gardening gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_landscaperlow_00",
+      "model_key": "0x5DFECCE57AA76F64",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Groundskeeping / lawn crew",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_loggingworker_00",
+      "model_key": "0x0D798F6BCB8C0801",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Logging / forestry worker (heavy work gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_farmworkerdairy_00",
+      "model_key": "0x5AB47762F4FD80AB",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Dairy farm worker",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_farmworkerrural_00",
+      "model_key": "0xD5F6AE6F8340D9F8",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Rural agricultural worker",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_farmworkermigrant_00",
+      "model_key": "0xE3D0E402E0FF78E7",
+      "stratum": "gloved_trades_industrial",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Female agricultural / harvest worker",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_kc_firefighteruniform_00",
+      "model_key": "0xA2102BF0222CBD53",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Firefighter uniform (Kelly County turnout/bunker gear)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_kc_firefighteruniform_00",
+      "model_key": "0xEA63208E69650EA6",
+      "stratum": "gloved_trades_industrial",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Female firefighter uniform (Kelly County)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_vd_firefighteruniform_00",
+      "model_key": "0x49CBEA11ECC603FC",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Firefighter uniform (Vice-Dale)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_towtruckdriver_00",
+      "model_key": "0x4A2710A23AF0756A",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Tow truck recovery operator",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_scrapyardstaff_00",
+      "model_key": "0xE65C5497B493ED90",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Auto scrapyard / salvage worker",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_speedwaystaffhighvis_00",
+      "model_key": "0xFDD6F97BF569AD8E",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Speedway track crew (hi-vis/pit gear)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_attractionstaffmaintenance_00",
+      "model_key": "0x549EACE6E7ECCE60",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Facility maintenance technician",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_carwashstaff_00",
+      "model_key": "0x0C4BD02F8EC006F2",
+      "stratum": "gloved_trades_industrial",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Car wash / detailing technician",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_emt_00",
+      "model_key": "0x903978ED51A7B94A",
+      "stratum": "gloved_medical_food_service",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "EMT paramedic (nitrile exam gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_emt_00",
+      "model_key": "0x6134999300302880",
+      "stratum": "gloved_medical_food_service",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Female EMT paramedic (nitrile exam gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_medicalstaff_00",
+      "model_key": "0x7462BBDCEB2B8C3B",
+      "stratum": "gloved_medical_food_service",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Hospital medical clinician / nurse",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_medicalstaff_00",
+      "model_key": "0x8EB4DCF5D5E5A2D4",
+      "stratum": "gloved_medical_food_service",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Female hospital medical clinician / nurse",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_labresearcher_00",
+      "model_key": "0x8AE90765F0B25557",
+      "stratum": "gloved_medical_food_service",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Laboratory researcher (lab coat/gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_kitchenstaffcasual_00",
+      "model_key": "0xC6091DD9591D6FC0",
+      "stratum": "gloved_medical_food_service",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Casual kitchen cook / prep staff",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_kitchenstaffcasual_00",
+      "model_key": "0xC1584D5E4A81F33C",
+      "stratum": "gloved_medical_food_service",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Female casual kitchen cook / prep staff",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_kitchenstaffformal_00",
+      "model_key": "0x1E811153D56958CB",
+      "stratum": "gloved_medical_food_service",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Executive / formal chef",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_kitchenstaffformal_00",
+      "model_key": "0x0C9465AE960722CF",
+      "stratum": "gloved_medical_food_service",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Female executive / formal chef",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_baristacuban_00",
+      "model_key": "0x229B0612A2692328",
+      "stratum": "gloved_medical_food_service",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_or_food_gloves",
+      "description": "Cuban cafe barista (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_baristafranchise_00",
+      "model_key": "0x1A9CD06F70F4C96F",
+      "stratum": "gloved_medical_food_service",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_or_food_gloves",
+      "description": "Coffee franchise barista",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_baristahipstaff_00",
+      "model_key": "0x843F168C33E0997E",
+      "stratum": "gloved_medical_food_service",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_or_food_gloves",
+      "description": "Specialty coffee barista",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_delistaffethnic_00",
+      "model_key": "0x7E757DD4BCD52A43",
+      "stratum": "gloved_medical_food_service",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Neighborhood deli counter staff",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_delistaffethnic_00",
+      "model_key": "0xE62041BB5DB6D006",
+      "stratum": "gloved_medical_food_service",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Female neighborhood deli staff",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_deliverydrivercorporate_00",
+      "model_key": "0xDD98619BFD9F52B5",
+      "stratum": "gloved_medical_food_service",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Corporate parcel courier",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_deliverydriverfood_00",
+      "model_key": "0x39388063FAF87852",
+      "stratum": "gloved_medical_food_service",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Food delivery courier",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_postalworker_00",
+      "model_key": "0x73E2051847D2869A",
+      "stratum": "gloved_medical_food_service",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "GoPostal mail carrier",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_postalworker_00",
+      "model_key": "0x937B49E4AFC23440",
+      "stratum": "gloved_medical_food_service",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Female GoPostal mail carrier (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_y_aa_cyclist_sport_mixed_mid_00",
+      "model_key": "0x81E6E48724090CAA",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "M",
+      "age_group": "young",
+      "body_morphology": "athletic",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Road cyclist (cycling gloves/jersey)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_y_aa_cyclist_sport_mixed_mid_00",
+      "model_key": "0x50A55E5898CE0814",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "F",
+      "age_group": "young",
+      "body_morphology": "athletic",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Female road cyclist (cycling gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_mountainbiker_sport_mixed_mid_00",
+      "model_key": "0xF8DF3FCDB50FEDCF",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Mountain biker (full-finger trail gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_mountainbiker_sport_mixed_mid_00",
+      "model_key": "0x7A3ED3A074933635",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Female mountain biker (trail gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_motocrossrace_sport_mixed_mid_00",
+      "model_key": "0x7C0F1FA24BC1B66A",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Motocross racer (MX armored gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_motocrossrace_sport_mixed_mid_00",
+      "model_key": "0x4E5718C6C3FD5F0A",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Female motocross racer (MX gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_motorcyclesport_casual_mixed_mid_00",
+      "model_key": "0xD29FC74C66D40506",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Sportbike rider (leather riding gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_motorcyclesport_casual_mixed_mid_00",
+      "model_key": "0x13CCF5FA3EF5168C",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Female sportbike rider (riding gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_motorcycleclassic_casual_mixed_mid_00",
+      "model_key": "0x3276F5C8FE1C1571",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Classic cruiser biker (leather gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_golfer_sport_mixed_mid_00",
+      "model_key": "0x84A9F662ACAE3344",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Golfer (golf glove / polo)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_golfer_sport_mixed_mid_00",
+      "model_key": "0x8F1DD017599745F8",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Female golfer",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_scubadiving_mixed_mixed_mid_00",
+      "model_key": "0xAC3482C95BD9C551",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Scuba diver (neoprene wetsuit/dive gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_scubadiving_mixed_mixed_mid_00",
+      "model_key": "0x385281377A844A28",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Female scuba diver (wetsuit/dive gear)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_oceanariumstaffwetsuit_00",
+      "model_key": "0x13170111BBBD6857",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Oceanarium marine handler (wetsuit)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_vd_policebike_00",
+      "model_key": "0x72C8F87830F72363",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Motor patrol officer (riding gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_privatesecurityhighend_00",
+      "model_key": "0x338C29CB996D7D58",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Private security officer (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_privatesecurityhighend_00",
+      "model_key": "0x1DB6838691F188B1",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Female private security officer (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_securityguardwarehouse_00",
+      "model_key": "0x51048E72E85EB5C5",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Warehouse security guard",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_parkranger_00",
+      "model_key": "0xA5624D7F943BF2D0",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "State park ranger",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_parkranger_00",
+      "model_key": "0x9B6F23983ACBEF8A",
+      "stratum": "gloved_sports_riders_patrol",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "moderate_glove_likelihood",
+      "description": "Female state park ranger",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_y_aa_basketball_sport_mixed_mid_00",
+      "model_key": "0x22EAC394B6342FA6",
+      "stratum": "fitness_athletes",
+      "sex": "M",
+      "age_group": "young",
+      "body_morphology": "athletic",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Basketball player (mixed skin tones)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_y_aa_basketball_sport_mixed_mid_00",
+      "model_key": "0x3CC27AD79A486C74",
+      "stratum": "fitness_athletes",
+      "sex": "F",
+      "age_group": "young",
+      "body_morphology": "athletic",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Female basketball player",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_activeweartennis_sport_mixed_mid_00",
+      "model_key": "0x6DE7657E99FE7B11",
+      "stratum": "fitness_athletes",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Tennis player",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_activeweartennis_sport_mixed_mid_00",
+      "model_key": "0x63A2CEF9521D27BA",
+      "stratum": "fitness_athletes",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Female tennis player",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_genpopfitness_sport_mixed_mid_00",
+      "model_key": "0x8663B8E201A1154E",
+      "stratum": "fitness_athletes",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Gym / fitness athlete",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_genpopfitness_sport_mixed_mid_00",
+      "model_key": "0x5398651FC7A6673A",
+      "stratum": "fitness_athletes",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Female gym / fitness athlete",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_yoga_sport_mixed_mid_00",
+      "model_key": "0x91E16AFB10DB2C21",
+      "stratum": "fitness_athletes",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Yoga practitioner",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_yoga_sport_mixed_mid_00",
+      "model_key": "0x201823EAD37CAABA",
+      "stratum": "fitness_athletes",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Female yoga practitioner",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_gymstaffhigh_00",
+      "model_key": "0x9558BC9CC4E7FB41",
+      "stratum": "fitness_athletes",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Gym personal trainer / staff",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_gymstaffhigh_00",
+      "model_key": "0x02370CF184B25628",
+      "stratum": "fitness_athletes",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "athletic",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Female gym personal trainer / staff",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_y_aa_skatewear_casual_mixed_mid_00",
+      "model_key": "0xF1B508C8730603AF",
+      "stratum": "fitness_athletes",
+      "sex": "M",
+      "age_group": "young",
+      "body_morphology": "lean_average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Skater / street sports youth",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_y_aa_skatewear_casual_mixed_mid_00",
+      "model_key": "0x0FFFDD3E009C810B",
+      "stratum": "fitness_athletes",
+      "sex": "F",
+      "age_group": "young",
+      "body_morphology": "lean_average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Female skater / street sports youth",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_o_aa_genpopcuban_mixed_mixed_mid_00",
+      "model_key": "0x769A205C4C5BB6D8",
+      "stratum": "elderly_seniors",
+      "sex": "M",
+      "age_group": "elderly",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Senior Cuban male (aged hands/skin)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_o_aa_genpopcuban_mixed_mixed_mid_00",
+      "model_key": "0xF591D57CA7291F83",
+      "stratum": "elderly_seniors",
+      "sex": "F",
+      "age_group": "elderly",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Senior Cuban female (aged hands/skin)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_o_aa_genpopretireecasual_mixed_mixed_mid_00",
+      "model_key": "0xBA0D6ADB776DB4E3",
+      "stratum": "elderly_seniors",
+      "sex": "M",
+      "age_group": "elderly",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Casual senior retiree male",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_o_aa_genpopretireecasual_mixed_mixed_mid_00",
+      "model_key": "0x99EA21C3B0BE2844",
+      "stratum": "elderly_seniors",
+      "sex": "F",
+      "age_group": "elderly",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Casual senior retiree female",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_o_aa_genpopruralretiree_mixed_mixed_mid_00",
+      "model_key": "0x508FB07AF4A65DF1",
+      "stratum": "elderly_seniors",
+      "sex": "M",
+      "age_group": "elderly",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Rural senior retiree male",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_o_aa_genpopruralretiree_mixed_mixed_mid_00",
+      "model_key": "0x2C78F1C4056EE13E",
+      "stratum": "elderly_seniors",
+      "sex": "F",
+      "age_group": "elderly",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Rural senior retiree female",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_o_aa_cyclist_sports_mixed_mid_00",
+      "model_key": "0x7570878593529A5E",
+      "stratum": "elderly_seniors",
+      "sex": "M",
+      "age_group": "elderly",
+      "body_morphology": "average",
+      "glove_likelihood": "high_glove_likelihood",
+      "description": "Senior road cyclist (gloves)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_o_aa_activewear_casual_mixed_mid_00",
+      "model_key": "0x4F33141A79CA42D0",
+      "stratum": "elderly_seniors",
+      "sex": "F",
+      "age_group": "elderly",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Senior activewear female (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_o_ca_touristsnowbird_mixed_mixed_mid_00",
+      "model_key": "0x70831D2253DB2CA9",
+      "stratum": "elderly_seniors",
+      "sex": "M",
+      "age_group": "elderly",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Senior snowbird tourist male (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_o_kl_genpop_casual_mixed_mid_00",
+      "model_key": "0x905BF737B7E5595C",
+      "stratum": "elderly_seniors",
+      "sex": "F",
+      "age_group": "elderly",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Key Lento senior local female",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_fitness_sport_xxl_mid_00",
+      "model_key": "0x522BD429401B50A5",
+      "stratum": "body_morphology_diverse",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "xxl",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "XXL-build fitness male (broad hands/wrists)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_fitness_sport_xxl_mid_00",
+      "model_key": "0x0D4889A68A1D79FB",
+      "stratum": "body_morphology_diverse",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "xxl",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "XXL-build fitness female",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_genpoprural_casual_xxl_mid_00",
+      "model_key": "0x0FEEE7C7C8773CBA",
+      "stratum": "body_morphology_diverse",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "xxl",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "XXL-build rural casual male",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_genpoprural_casual_xxl_mid_00",
+      "model_key": "0x27BC7450A8632E33",
+      "stratum": "body_morphology_diverse",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "xxl",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "XXL-build rural casual female",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_tourist_casual_xxl_low_00",
+      "model_key": "0x86F6FD1D6950BF3D",
+      "stratum": "body_morphology_diverse",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "xxl",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "XXL-build tourist male",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_trailerpark_casual_xxl_low_00",
+      "model_key": "0x3425175EA74EFAE5",
+      "stratum": "body_morphology_diverse",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "xxl",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "XXL-build everyday female (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_mudpark_casual_heavy_mid_00",
+      "model_key": "0xD7BAD4E7696DAD03",
+      "stratum": "body_morphology_diverse",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "heavy",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Heavy-build outdoor male",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_mudpark_casual_heavy_mid_00",
+      "model_key": "0xF3084B25783C39DD",
+      "stratum": "body_morphology_diverse",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "heavy",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Heavy-build outdoor female",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_y_aa_touristglam_casual_heavy_mid_00",
+      "model_key": "0x4E3AFE31326EF34F",
+      "stratum": "body_morphology_diverse",
+      "sex": "M",
+      "age_group": "young",
+      "body_morphology": "heavy",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Heavy-build young male",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_genpopcuban_casual_mixed_mid_00",
+      "model_key": "0x66EC502F0BDDFF4B",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Little Cuba local male (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_genpopcuban_casual_mixed_mid_00",
+      "model_key": "0xA2BA3CCB97F41210",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Little Cuba local female",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_y_aa_streetwear_casual_mixed_mid_00",
+      "model_key": "0x2D0764B63AE0CB7E",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "M",
+      "age_group": "young",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Urban streetwear youth male (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_y_aa_streetwear_casual_mixed_mid_00",
+      "model_key": "0xDA38B803052ADE88",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "F",
+      "age_group": "young",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Urban streetwear youth female (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_y_aa_hiphop_casual_mixed_mid_00",
+      "model_key": "0x2A183FEB65E84A8C",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "M",
+      "age_group": "young",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Urban hip-hop casual male (diverse darker skin tones)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_y_aa_hiphop_casual_mixed_mid_00",
+      "model_key": "0x09BA59DF13C72376",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "F",
+      "age_group": "young",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Urban hip-hop casual female",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_m_aa_corporate_formal_mixed_high_00",
+      "model_key": "0x37E46824DE0001A9",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "M",
+      "age_group": "middle_aged",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Corporate business executive male (suit/cuffs)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_m_aa_corporate_formal_mixed_high_00",
+      "model_key": "0x05FE32FB3876D61D",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "F",
+      "age_group": "middle_aged",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Corporate business executive female",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_officeworkercasual_00",
+      "model_key": "0xE8F40118498AED8F",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Casual office worker male (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_officeworkercasual_00",
+      "model_key": "0x6F3265BA09A9FF12",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Casual office worker female (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_hotelstafffrontdeskhigh_00",
+      "model_key": "0xBE57B6A7B8E40B8C",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Upscale hotel concierge male (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_hotelstaffcasual_00",
+      "model_key": "0x1F2F552E88990536",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Hotel hospitality staff female (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_shopkeeperbodega_00",
+      "model_key": "0xCBBE9E407F67D2CC",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Neighborhood bodega shopkeeper male",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_shopkeeperbodega_00",
+      "model_key": "0x4DDB80509ECA7DE7",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Neighborhood bodega shopkeeper female",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_shopkeeperartisanal_00",
+      "model_key": "0x6D3A69E9DF2C549D",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Artisanal boutique shopkeeper male",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_f_x_aa_shopkeeperartisanal_00",
+      "model_key": "0xCC2CBFF93FF06366",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Artisanal boutique shopkeeper female",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_touristinternational_beach_mixed_mid_00",
+      "model_key": "0xF5C24662824E1265",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "International beach tourist male",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_touristinternational_beach_mixed_mid_00",
+      "model_key": "0x917DED854616C69E",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "International beach tourist female",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_daywearcountryclubcasual_mixed_mixed_high_00",
+      "model_key": "0x667AC671EED6C152",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Country club casual male",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_daywearcountryclubcasual_mixed_mixed_high_00",
+      "model_key": "0x33306C8F7A86F8F4",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Country club casual female (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_hiker_casual_mixed_mid_00",
+      "model_key": "0xB50ECC15B661FDE5",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Outdoor trail hiker male",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_hiker_casual_mixed_mid_00",
+      "model_key": "0xDD02DB0F61E4BB6F",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Outdoor trail hiker female",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "s_m_x_aa_photographer_00",
+      "model_key": "0x07F4C803D9744B83",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Field photographer",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_m_x_aa_localdaywear_casual_mixed_mid_00",
+      "model_key": "0x3B629271B16A085E",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "M",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Leonida local daywear male (verified in-game)",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "a_f_x_aa_localdaywear_casual_mixed_mid_00",
+      "model_key": "0x3D4B2FC9141785F8",
+      "stratum": "cultural_skin_tone_everyday",
+      "sex": "F",
+      "age_group": "adult",
+      "body_morphology": "average",
+      "glove_likelihood": "bare_hands_typical",
+      "description": "Leonida local daywear female (verified in-game)",
+      "verified_in_vicelua": true
+    }
+  ],
+  "safe_handheld_prop_catalog": [
+    {
+      "model_name": "prop_am_smartphone_01a",
+      "model_key": "0x27FF07A669B198F4",
+      "category": "smartphones_tech",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Modern smartphone (model 01a, verified live in-game)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_smartphone_02a",
+      "model_key": "0xCB334A637B45CA42",
+      "category": "smartphones_tech",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Modern smartphone (model 02a, verified live in-game)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_smartphone_03a",
+      "model_key": "0x63DCBE3A4DD2BE9C",
+      "category": "smartphones_tech",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Modern smartphone (model 03a, verified live in-game)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_smartphone_04a",
+      "model_key": "0xA2690C9F7F092251",
+      "category": "smartphones_tech",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Modern smartphone (model 04a, verified live in-game)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_smartphone_05a",
+      "model_key": "0x327045F4EAA2AF0A",
+      "category": "smartphones_tech",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Modern smartphone (model 05a, verified live in-game)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_smartphone_06a",
+      "model_key": "0xE9FF829EA8026027",
+      "category": "smartphones_tech",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Modern smartphone (model 06a, verified live in-game)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tablet_01a",
+      "model_key": "0x159136A21A7045FC",
+      "category": "smartphones_tech",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Handheld tablet computer (01a)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tablet_02a",
+      "model_key": "0x9DDFED0F1218E5FE",
+      "category": "smartphones_tech",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Handheld tablet computer (02a)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_laptop_01a",
+      "model_key": "0x5541C19936A3746B",
+      "category": "smartphones_tech",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Portable laptop computer (01a)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_laptop_02a",
+      "model_key": "0x34CA2F3EB5C5DE9C",
+      "category": "smartphones_tech",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Portable laptop computer (02a)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tv_remote_01a",
+      "model_key": "0xA070B60F86D9CAC0",
+      "category": "smartphones_tech",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "TV remote control (verified live in-game)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_game_controller_01a",
+      "model_key": "0xE563C2F99C47E125",
+      "category": "smartphones_tech",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Wireless game controller",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_walkie_talkie_01a",
+      "model_key": "0x811A343152CA7CAF",
+      "category": "smartphones_tech",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Handheld two-way radio / walkie-talkie",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_scanner_barcode_01a",
+      "model_key": "0x1D0F2B0DE9D6DDEA",
+      "category": "smartphones_tech",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Warehouse / retail handheld barcode scanner",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_calculator_01a",
+      "model_key": "0xE6996EFAFB274797",
+      "category": "smartphones_tech",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Pocket desk calculator",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_camera_digital_01a",
+      "model_key": "0x896D459D0A46905D",
+      "category": "cameras_audio",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Digital DSLR camera",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_camera_analog_01a",
+      "model_key": "0xBEC41BE4D49C1FE1",
+      "category": "cameras_audio",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Compact analog film camera",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_camera_action_01a",
+      "model_key": "0x450F449E3D93F610",
+      "category": "cameras_audio",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Compact handheld action camera",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_camera_video_01a",
+      "model_key": "0xEFF16D3BD47C3729",
+      "category": "cameras_audio",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Handheld video camcorder",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_microphone_01a",
+      "model_key": "0x657AF699263786AB",
+      "category": "cameras_audio",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Handheld vocal / interview microphone",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_microphone_reporter_weazel_01a",
+      "model_key": "0xA871B508DEABCAF0",
+      "category": "cameras_audio",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Broadcast news reporter microphone",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_headphones_01a",
+      "model_key": "0xDD8624A4B2C57D41",
+      "category": "cameras_audio",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Over-ear headphones",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_cup_coffee_01a",
+      "model_key": "0x47B99392BAC2290F",
+      "category": "drinkware",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Takeaway paper coffee cup with lid (01a)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_cup_coffee_01b",
+      "model_key": "0x0C21E3AA11008B10",
+      "category": "drinkware",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Takeaway paper coffee cup variant (01b)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_cup_espresso_01a",
+      "model_key": "0x9362E1058BDF92A9",
+      "category": "drinkware",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Ceramic espresso cup",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_cup_cafecito_01a",
+      "model_key": "0x9BDFBDA984D29A04",
+      "category": "drinkware",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Little Cuba cafecito cup",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_cup_paper_01a",
+      "model_key": "0x0694ACCDBCE5DD69",
+      "category": "drinkware",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Disposable paper beverage cup",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_cup_mug_01a",
+      "model_key": "0x626097DADF8AEE2E",
+      "category": "drinkware",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Ceramic coffee mug (01a)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_cup_mug_leonida_01a",
+      "model_key": "0xD80C3A65EB21AB8E",
+      "category": "drinkware",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Leonida souvenir ceramic mug",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_drinkable_raine_bottle_01a_open",
+      "model_key": "0xCD3CDE49D1A9D19C",
+      "category": "drinkware",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Raine bottled water (verified live in-game)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_drinkable_ecola_can_01a",
+      "model_key": "0xEC82D40A1A6FD6E5",
+      "category": "drinkware",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "eCola aluminum soda can",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_drinkable_ecola_bottle_01a",
+      "model_key": "0x89FCE64246E202A7",
+      "category": "drinkware",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "eCola soda bottle",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_drinkable_soda_bigchug_01a",
+      "model_key": "0x63DDF3453C19467D",
+      "category": "drinkware",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Large fountain soda cup",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_drinkable_juice_cupplastic_01a",
+      "model_key": "0x159FEE1047BE05DD",
+      "category": "drinkware",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Clear plastic juice cup",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_drinkable_pitcher_water_01a",
+      "model_key": "0xCBB9A8129E08FC14",
+      "category": "drinkware",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Water pitcher with handle",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_coffee_jug_01a",
+      "model_key": "0x9345185DCB372705",
+      "category": "drinkware",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Glass coffee carafe / server jug",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_coffee_mokka_pot_01a",
+      "model_key": "0xB1330A3B87D0AC8A",
+      "category": "drinkware",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Stovetop moka espresso pot",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_coffee_tray_takeaway_01a",
+      "model_key": "0x840C5EA98966A61B",
+      "category": "drinkware",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Cardboard 4-cup takeaway coffee carrier tray",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_eat_burger_01a",
+      "model_key": "0x597F86A6AD50488F",
+      "category": "food_dining",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Handheld burger",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_eat_sandwich_sub_cuban_01a",
+      "model_key": "0x8E5E9E46C52BF0A2",
+      "category": "food_dining",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Cuban sub sandwich",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_eat_pizza_slice_01a",
+      "model_key": "0xF469DB09E9402C65",
+      "category": "food_dining",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Pizza slice",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_eat_donut_01a",
+      "model_key": "0xE1AAF843738BB8ED",
+      "category": "food_dining",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Glazed donut",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_eat_croissant_01a",
+      "model_key": "0x900B5E17E5075D8E",
+      "category": "food_dining",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Baked croissant",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_eat_apple_01a",
+      "model_key": "0x69E30E7FA7364863",
+      "category": "food_dining",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Whole fresh apple",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_banana_01a",
+      "model_key": "0x97007209BC5B542B",
+      "category": "food_dining",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Fresh banana",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_food_box_pizza_01a",
+      "model_key": "0x533B1C615AD25006",
+      "category": "food_dining",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Flat cardboard delivery pizza box",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_food_tray_01a",
+      "model_key": "0x65AC8EA77390E090",
+      "category": "food_dining",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Cafeteria serving food tray",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_bfun_tray_waiter_01b",
+      "model_key": "0x97F3CC3C1041098F",
+      "category": "food_dining",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Round restaurant waiter serving tray",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_bowl_01a",
+      "model_key": "0x8447BFD3E0C82445",
+      "category": "food_dining",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Ceramic dining bowl",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_spatula_01a",
+      "model_key": "0xE3F687668F96AB72",
+      "category": "food_dining",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Kitchen cooking spatula",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_utensils_ladle_01a",
+      "model_key": "0x3ECA71C5A5D3AFC8",
+      "category": "food_dining",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Kitchen soup ladle",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_ped_clipboard_01a",
+      "model_key": "0x7EC637B34DC1171B",
+      "category": "office_stationery",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Ped inventory clipboard (scenario-sized)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_clipboard_01a",
+      "model_key": "0x1709613954B2F43C",
+      "category": "office_stationery",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Standard wooden/plastic clipboard",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_notebook_01a",
+      "model_key": "0x823C48442A7513DC",
+      "category": "office_stationery",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Spiral/bound field notebook",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_folder_01a",
+      "model_key": "0xB2FE92684FAE87FC",
+      "category": "office_stationery",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Manila document file folder",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_ped_book_softcover_01a",
+      "model_key": "0xF4998145388BA730",
+      "category": "office_stationery",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Softcover paperback book",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_book_architecture_01a",
+      "model_key": "0x5A9C84A1A2BC4659",
+      "category": "office_stationery",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Hardcover architecture book",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_magazine_artisan_01a",
+      "model_key": "0x47DA5A672C0FDDE0",
+      "category": "office_stationery",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Print magazine",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_envelope_01a",
+      "model_key": "0xD22127D6F1AA6417",
+      "category": "office_stationery",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Paper mail envelope",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_ped_ballpen_01a",
+      "model_key": "0x017D9767E1C3784D",
+      "category": "office_stationery",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Ballpoint pen",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_wrench_01a",
+      "model_key": "0xF751F019551D56A1",
+      "category": "hand_tools",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Adjustable / pipe wrench",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_torque_wrench_01a",
+      "model_key": "0xE4C951C1A79CB9F4",
+      "category": "hand_tools",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Mechanic torque wrench",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_spanner_01a",
+      "model_key": "0x294F97C383B239CD",
+      "category": "hand_tools",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Open-end metal spanner",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_hammer_01a",
+      "model_key": "0x4D25931B33C51771",
+      "category": "hand_tools",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Carpenter claw hammer",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_mallet_01a",
+      "model_key": "0x95B2097D8903BD83",
+      "category": "hand_tools",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Rubber/wood workshop mallet",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_drill_01a",
+      "model_key": "0x99D2AE3F5C3FAC90",
+      "category": "hand_tools",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Cordless power drill",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_impact_driver_01a",
+      "model_key": "0x916CD267B089C0A4",
+      "category": "hand_tools",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Cordless impact driver",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_screwdriver_01a",
+      "model_key": "0xFDA1EB99939381BA",
+      "category": "hand_tools",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Handheld screwdriver",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_pliers_01a",
+      "model_key": "0xB514EEF8F5F870AE",
+      "category": "hand_tools",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Workshop grip pliers",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_trowel_01a",
+      "model_key": "0x3211F20FD6381C4F",
+      "category": "hand_tools",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Masonry / garden hand trowel",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_paintbrush_01a",
+      "model_key": "0x23EA1771F6EA90D2",
+      "category": "hand_tools",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "House painting bristle brush",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_paintroller_01a",
+      "model_key": "0xB2D35A5588415403",
+      "category": "hand_tools",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Wall paint roller with handle",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_torch_01a",
+      "model_key": "0x2C855C24AEB18E09",
+      "category": "hand_tools",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Handheld utility flashlight",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_lantern_01a",
+      "model_key": "0xB0AF77B11406CA75",
+      "category": "hand_tools",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Portable camping / work lantern",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_toolbox_01a",
+      "model_key": "0x8DFAAB9CEE48F691",
+      "category": "hand_tools",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Metal mechanic carry toolbox",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_broom_01a",
+      "model_key": "0x9469EA1A5C6CD2AD",
+      "category": "cleaning_garden",
+      "grasp_archetype": "long_shaft",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Long-handle floor broom",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_ped_mop_01a",
+      "model_key": "0xF8F528FD94D8381B",
+      "category": "cleaning_garden",
+      "grasp_archetype": "long_shaft",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Janitorial floor mop (ped-sized)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_dustpan_01a",
+      "model_key": "0xC214D032346964FD",
+      "category": "cleaning_garden",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Handheld sweeping dustpan",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_cleaner_spray_01a",
+      "model_key": "0xEBF58074474FA93E",
+      "category": "cleaning_garden",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Trigger cleaning spray bottle",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_cleaner_sponge_01a",
+      "model_key": "0x809956F5020D49CA",
+      "category": "cleaning_garden",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Cleaning scrub sponge",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_cleaning_brush_01a",
+      "model_key": "0xB91D1E09D9431DA9",
+      "category": "cleaning_garden",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Handheld scrub brush",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_cleaning_squeegee_01a",
+      "model_key": "0x3BDD1591233E88C5",
+      "category": "cleaning_garden",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Window cleaning squeegee",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_cs_rag_01a",
+      "model_key": "0x43AC389D6A23FEDF",
+      "category": "cleaning_garden",
+      "grasp_archetype": "palm_flat",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Shop / cleaning cloth rag",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_cs_towel_folded_01a",
+      "model_key": "0xC7C22C5547896942",
+      "category": "cleaning_garden",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Folded cotton towel",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_bucket_02a",
+      "model_key": "0x1BE83B68E17C94DC",
+      "category": "cleaning_garden",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Utility bucket with bail handle",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_wateringcan_01a",
+      "model_key": "0x58BF09045EEF364E",
+      "category": "cleaning_garden",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Garden watering can",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_shovel_01a",
+      "model_key": "0x11CFA3586D4A8928",
+      "category": "cleaning_garden",
+      "grasp_archetype": "long_shaft",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Long-handle garden shovel",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_tool_rake_01a",
+      "model_key": "0x6FC02F382E8FF875",
+      "category": "cleaning_garden",
+      "grasp_archetype": "long_shaft",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Long-handle garden leaf rake",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_ped_grabber_rubbish_01a",
+      "model_key": "0x7438855EE611EAC6",
+      "category": "cleaning_garden",
+      "grasp_archetype": "long_shaft",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Litter-pickup reacher grabber",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_box_cardboard_01a",
+      "model_key": "0xA96A198DA252988F",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Medium cardboard shipping box (01a)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_box_cardboard_02a",
+      "model_key": "0xDA1EA6444EAF78F4",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Cardboard delivery parcel box (02a)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_bread_crate_01a",
+      "model_key": "0x1E3B6033A4BCA6CB",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Bakery plastic transport crate",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_crate_mail_gopostal_01a",
+      "model_key": "0x13A6FEE1C3251F79",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "GoPostal plastic mail tote crate",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_basket_plastic_01a",
+      "model_key": "0x4A25E56A4D87D75F",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Supermarket plastic shopping basket",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_basket_wicker_01a",
+      "model_key": "0x98F60DE936E9562E",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Woven wicker market basket",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_bag_briefcase_01a",
+      "model_key": "0x273074FB26418A13",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Leather business briefcase",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_bag_laptop_01a",
+      "model_key": "0x5B9390BF5896DDB7",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Padded laptop messenger bag",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_backpack_01a",
+      "model_key": "0x73CF13E2CFB27510",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Everyday commuter backpack",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_bag_player_duffle_gym_02a",
+      "model_key": "0xEA4BEE3A1CE77FE8",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Gym sports duffle bag",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_con_bag_player_duffle_tools_01a",
+      "model_key": "0x5182A734220D9206",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Heavy canvas contractor tool bag",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_con_bag_player_tote_01a",
+      "model_key": "0xC85F10B2ADAAB5B6",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Canvas everyday tote bag",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_ped_bag_groceries_empty_01a",
+      "model_key": "0xBEF5AA170616F4CE",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Paper grocery shopping bag",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_luggage_01a",
+      "model_key": "0x87B85BA00CF6BC27",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Carry-on travel suitcase",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_ice_cooler_01a",
+      "model_key": "0xEE6D92F1365975D9",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Portable beverage / picnic cooler",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_com_bag_firstaid_01a",
+      "model_key": "0xB3D251BAB367EB1B",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Soft EMS first-aid medical bag",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_con_firstaid_01a",
+      "model_key": "0xDD14E556AEEEA79F",
+      "category": "boxes_bags_containers",
+      "grasp_archetype": "hanging_carry",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Hard-shell first-aid kit case",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_umbrella_souv_01a",
+      "model_key": "0x363B2C5F4901B057",
+      "category": "sports_recreation",
+      "grasp_archetype": "long_shaft",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Handheld rain / sun umbrella",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_basketball_01a",
+      "model_key": "0x0DEC53ACCA6F7770",
+      "category": "sports_recreation",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Regulation basketball",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_soccerball_01a",
+      "model_key": "0xDF99D34F668F14AA",
+      "category": "sports_recreation",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Soccer ball",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_volleyball_01a",
+      "model_key": "0xFDC1F0FEA0040BD2",
+      "category": "sports_recreation",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Beach volleyball",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_dumbbell_01a",
+      "model_key": "0x4301AFB02F8D1734",
+      "category": "sports_recreation",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Gym hand dumbbell (light/medium)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_dumbbell_01b",
+      "model_key": "0xA584D9613AA35B0E",
+      "category": "sports_recreation",
+      "grasp_archetype": "cylinder_wrap",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Gym hand dumbbell (medium/heavy)",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_hardhat_01a",
+      "model_key": "0x8B5F9D65AA75149C",
+      "category": "sports_recreation",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Construction safety hard hat",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_guitar_acoustic_01a",
+      "model_key": "0x71ADD555035DF36E",
+      "category": "sports_recreation",
+      "grasp_archetype": "long_shaft",
+      "default_bone": "SKEL_L_HAND",
+      "description": "Acoustic guitar",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_megaphone_01a",
+      "model_key": "0xA427E23985AD0E32",
+      "category": "sports_recreation",
+      "grasp_archetype": "tool_handle",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Handheld megaphone bullhorn",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    },
+    {
+      "model_name": "prop_am_bedpillow_01a",
+      "model_key": "0x073E4D4174C50BDF",
+      "category": "sports_recreation",
+      "grasp_archetype": "bimanual_box",
+      "default_bone": "SKEL_R_HAND",
+      "description": "Soft fabric pillow",
+      "safety_tier": "safe_everyday_non_weapon",
+      "verified_in_vicelua": true
+    }
+  ],
+  "grasp_attach_archetypes": {
+    "palm_flat": {
+      "description": "Flat planar devices, clipboards, trays, books, phones, food items resting against palm/fingers",
+      "primary_bone": {
+        "name": "SKEL_R_HAND",
+        "tag_hex": "0x590E",
+        "tag_dec": 22798
+      },
+      "secondary_bone": {
+        "name": "SKEL_L_HAND",
+        "tag_hex": "0x872E",
+        "tag_dec": 34606
+      },
+      "attach_presets": {
+        "SKEL_R_HAND": {
+          "pos_offset_m": [
+            0.11,
+            0.03,
+            -0.02
+          ],
+          "rot_deg": [
+            -75.0,
+            15.0,
+            95.0
+          ]
+        },
+        "SKEL_L_HAND": {
+          "pos_offset_m": [
+            0.11,
+            0.03,
+            0.02
+          ],
+          "rot_deg": [
+            75.0,
+            -15.0,
+            -95.0
+          ]
+        }
+      },
+      "attach_flags": {
+        "soft_pinning": true,
+        "use_collision": false,
+        "is_ped": false,
+        "fixed_rot": true,
+        "rot_order": 2
+      },
+      "recommended_scenarios": [
+        "0x966B6182",
+        "0xF7356024",
+        "0xD5BA327D",
+        "0x671519D0",
+        "0xA399EA23"
+      ]
+    },
+    "cylinder_wrap": {
+      "description": "Cylindrical grip objects (coffee cups, mugs, water bottles, soda cans, dumbbells, microphones, flashlights)",
+      "primary_bone": {
+        "name": "SKEL_R_HAND",
+        "tag_hex": "0x590E",
+        "tag_dec": 22798
+      },
+      "secondary_bone": {
+        "name": "SKEL_L_HAND",
+        "tag_hex": "0x872E",
+        "tag_dec": 34606
+      },
+      "attach_presets": {
+        "SKEL_R_HAND": {
+          "pos_offset_m": [
+            0.1,
+            0.02,
+            -0.04
+          ],
+          "rot_deg": [
+            -90.0,
+            0.0,
+            0.0
+          ]
+        },
+        "SKEL_L_HAND": {
+          "pos_offset_m": [
+            0.1,
+            0.02,
+            0.04
+          ],
+          "rot_deg": [
+            90.0,
+            0.0,
+            180.0
+          ]
+        }
+      },
+      "attach_flags": {
+        "soft_pinning": true,
+        "use_collision": false,
+        "is_ped": false,
+        "fixed_rot": true,
+        "rot_order": 2
+      },
+      "recommended_scenarios": [
+        "0x68AA60CB",
+        "0x9D696A5A",
+        "0x66013227",
+        "0x1C1FF1BA"
+      ]
+    },
+    "tool_handle": {
+      "description": "Pistol-grip or lever-handle hand tools (drills, spray bottles, wrenches, hammers, screwdrivers, scanners, spatulas)",
+      "primary_bone": {
+        "name": "SKEL_R_HAND",
+        "tag_hex": "0x590E",
+        "tag_dec": 22798
+      },
+      "secondary_bone": {
+        "name": "SKEL_L_HAND",
+        "tag_hex": "0x872E",
+        "tag_dec": 34606
+      },
+      "attach_presets": {
+        "SKEL_R_HAND": {
+          "pos_offset_m": [
+            0.11,
+            0.03,
+            -0.03
+          ],
+          "rot_deg": [
+            -85.0,
+            10.0,
+            180.0
+          ]
+        },
+        "SKEL_L_HAND": {
+          "pos_offset_m": [
+            0.11,
+            0.03,
+            0.03
+          ],
+          "rot_deg": [
+            85.0,
+            -10.0,
+            0.0
+          ]
+        }
+      },
+      "attach_flags": {
+        "soft_pinning": true,
+        "use_collision": false,
+        "is_ped": false,
+        "fixed_rot": true,
+        "rot_order": 2
+      },
+      "recommended_scenarios": [
+        "0x4EDF0519",
+        "0x9315BEAD",
+        "0x36D38CE5",
+        "0x06F53FB5"
+      ]
+    },
+    "bimanual_box": {
+      "description": "Two-handed bulky items held across torso/chest (cardboard boxes, crates, pizza boxes, laptops, sports balls, trays, folded towels)",
+      "primary_bone": {
+        "name": "SKEL_R_HAND",
+        "tag_hex": "0x590E",
+        "tag_dec": 22798
+      },
+      "secondary_bone": {
+        "name": "SKEL_L_HAND",
+        "tag_hex": "0x872E",
+        "tag_dec": 34606
+      },
+      "attach_presets": {
+        "SKEL_R_HAND": {
+          "pos_offset_m": [
+            0.16,
+            0.08,
+            -0.18
+          ],
+          "rot_deg": [
+            -70.0,
+            20.0,
+            90.0
+          ]
+        },
+        "SKEL_L_HAND": {
+          "pos_offset_m": [
+            0.16,
+            0.08,
+            0.18
+          ],
+          "rot_deg": [
+            70.0,
+            -20.0,
+            -90.0
+          ]
+        }
+      },
+      "attach_flags": {
+        "soft_pinning": true,
+        "use_collision": false,
+        "is_ped": false,
+        "fixed_rot": true,
+        "rot_order": 2
+      },
+      "recommended_scenarios": [
+        "0x779AF551",
+        "0x3B0545B0",
+        "0xDAEC0548"
+      ]
+    },
+    "hanging_carry": {
+      "description": "Top-handle gravity-hanging items suspended beside thigh/hip (briefcases, toolboxes, duffle bags, buckets, watering cans, shopping baskets, luggage, first-aid cases)",
+      "primary_bone": {
+        "name": "SKEL_R_HAND",
+        "tag_hex": "0x590E",
+        "tag_dec": 22798
+      },
+      "secondary_bone": {
+        "name": "SKEL_L_HAND",
+        "tag_hex": "0x872E",
+        "tag_dec": 34606
+      },
+      "attach_presets": {
+        "SKEL_R_HAND": {
+          "pos_offset_m": [
+            0.13,
+            0.01,
+            -0.02
+          ],
+          "rot_deg": [
+            0.0,
+            -90.0,
+            90.0
+          ]
+        },
+        "SKEL_L_HAND": {
+          "pos_offset_m": [
+            0.13,
+            0.01,
+            0.02
+          ],
+          "rot_deg": [
+            0.0,
+            90.0,
+            -90.0
+          ]
+        }
+      },
+      "attach_flags": {
+        "soft_pinning": true,
+        "use_collision": false,
+        "is_ped": false,
+        "fixed_rot": true,
+        "rot_order": 2
+      },
+      "recommended_scenarios": [
+        "0xF585EC47",
+        "0x6013A401",
+        "0xE1E8D144"
+      ]
+    },
+    "long_shaft": {
+      "description": "Long-handled or elongated two-point items (brooms, mops, shovels, rakes, litter grabbers, umbrellas, acoustic guitars)",
+      "primary_bone": {
+        "name": "SKEL_R_HAND",
+        "tag_hex": "0x590E",
+        "tag_dec": 22798
+      },
+      "secondary_bone": {
+        "name": "SKEL_L_HAND",
+        "tag_hex": "0x872E",
+        "tag_dec": 34606
+      },
+      "attach_presets": {
+        "SKEL_R_HAND": {
+          "pos_offset_m": [
+            0.1,
+            0.03,
+            -0.02
+          ],
+          "rot_deg": [
+            -75.0,
+            0.0,
+            15.0
+          ]
+        },
+        "SKEL_L_HAND": {
+          "pos_offset_m": [
+            0.1,
+            0.03,
+            0.02
+          ],
+          "rot_deg": [
+            75.0,
+            0.0,
+            -15.0
+          ]
+        }
+      },
+      "attach_flags": {
+        "soft_pinning": true,
+        "use_collision": false,
+        "is_ped": false,
+        "fixed_rot": true,
+        "rot_order": 2
+      },
+      "recommended_scenarios": [
+        "0x2BAB131E",
+        "0xD12777CE",
+        "0x359B2A4B",
+        "0x37B14947",
+        "0x6FCA9678"
+      ]
+    }
+  },
+  "expanded_locations": [
+    {
+      "slug": "vice_surf_mart",
+      "display_name": "A&L Surf Mart",
+      "pos": [
+        1942.3,
+        1310.8,
+        4.8
+      ],
+      "region": "Vice Beach",
+      "venue_category": "beach_market",
+      "environment_type": "outdoor_coastal",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "vice_boardwalk",
+      "display_name": "Boardwalk Hotel",
+      "pos": [
+        1915.8,
+        574.8,
+        3.5
+      ],
+      "region": "Vice Beach",
+      "venue_category": "hotel_boardwalk",
+      "environment_type": "outdoor_coastal",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "vice_albany_strip",
+      "display_name": "Albany Hotel",
+      "pos": [
+        1928.7,
+        1820.9,
+        7.5
+      ],
+      "region": "Vice Beach",
+      "venue_category": "hotel",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "vice_annabelle",
+      "display_name": "Annabelle Hotel",
+      "pos": [
+        1772.4,
+        -201.4,
+        8.7
+      ],
+      "region": "Vice Beach",
+      "venue_category": "hotel",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "vice_ayoka_ave",
+      "display_name": "Ayoka Jewelers",
+      "pos": [
+        1658.7,
+        1340.8,
+        3.2
+      ],
+      "region": "Vice Beach",
+      "venue_category": "retail_street",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "vice_ajax_gym",
+      "display_name": "Ajax Gym",
+      "pos": [
+        1407.9,
+        1776.2,
+        7.4
+      ],
+      "region": "Vice Beach",
+      "venue_category": "gym",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "vice_524_offices",
+      "display_name": "524 Offices",
+      "pos": [
+        1541.0,
+        1761.6,
+        5.1
+      ],
+      "region": "Vice Beach",
+      "venue_category": "office",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "vice_acpc_plaza",
+      "display_name": "ACPC",
+      "pos": [
+        1763.2,
+        905.7,
+        4.0
+      ],
+      "region": "Vice Beach",
+      "venue_category": "plaza",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "vice_aichi_north",
+      "display_name": "Aichi",
+      "pos": [
+        1470.9,
+        2609.4,
+        4.6
+      ],
+      "region": "Vice Beach North",
+      "venue_category": "commercial",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "vice_ardler_house",
+      "display_name": "Ardler House",
+      "pos": [
+        1438.6,
+        2111.1,
+        5.0
+      ],
+      "region": "Vice Beach",
+      "venue_category": "residential",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "vice_alpha_sports",
+      "display_name": "Alpha Sports",
+      "pos": [
+        1815.0,
+        1314.5,
+        4.0
+      ],
+      "region": "Vice Beach",
+      "venue_category": "sports_retail",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "vice_aural_corner",
+      "display_name": "Aural",
+      "pos": [
+        1576.8,
+        512.5,
+        3.6
+      ],
+      "region": "Vice Beach",
+      "venue_category": "street_corner",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "proven_v2_capture"
+    },
+    {
+      "slug": "downtown_alpha",
+      "display_name": "Alpha Tower",
+      "pos": [
+        12.2,
+        2336.5,
+        3.7
+      ],
+      "region": "Downtown Vice",
+      "venue_category": "office_tower",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "downtown_arcadia",
+      "display_name": "Arcadia Towers",
+      "pos": [
+        -624.0,
+        71.5,
+        3.0
+      ],
+      "region": "Downtown Vice",
+      "venue_category": "office_plaza",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "downtown_glitters",
+      "display_name": "All That Glitters",
+      "pos": [
+        -304.3,
+        93.2,
+        4.3
+      ],
+      "region": "Downtown Vice",
+      "venue_category": "retail",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "downtown_archipelago",
+      "display_name": "Archipelago Apts",
+      "pos": [
+        -454.8,
+        1177.3,
+        3.4
+      ],
+      "region": "Downtown Vice",
+      "venue_category": "residential",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "downtown_alderney",
+      "display_name": "Alderney Joe's",
+      "pos": [
+        -422.5,
+        867.8,
+        5.2
+      ],
+      "region": "Downtown Vice",
+      "venue_category": "bar_diner",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "downtown_aurum",
+      "display_name": "Aurum Condos",
+      "pos": [
+        -658.3,
+        -822.2,
+        4.6
+      ],
+      "region": "Downtown Vice",
+      "venue_category": "residential",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "littlecuba_cafe",
+      "display_name": "Aleja's Cafe",
+      "pos": [
+        -1228.2,
+        218.2,
+        2.6
+      ],
+      "region": "Little Cuba",
+      "venue_category": "cafe",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "littlecuba_thrift",
+      "display_name": "Aline's Thrift Store",
+      "pos": [
+        -1017.1,
+        1430.0,
+        4.7
+      ],
+      "region": "Little Cuba",
+      "venue_category": "market_shop",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "littlecuba_zolas",
+      "display_name": "Zola's",
+      "pos": [
+        -941.2,
+        1307.3,
+        4.0
+      ],
+      "region": "Little Cuba",
+      "venue_category": "street_shop",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "proven_v2_capture"
+    },
+    {
+      "slug": "littlecuba_allapattah",
+      "display_name": "Allapattah Apts",
+      "pos": [
+        -1421.1,
+        799.3,
+        4.6
+      ],
+      "region": "Little Cuba",
+      "venue_category": "residential_alley",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "littlecuba_aguilar",
+      "display_name": "Aguilar Apts",
+      "pos": [
+        -1383.3,
+        -448.3,
+        4.5
+      ],
+      "region": "Little Cuba",
+      "venue_category": "residential_alley",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "stadium_aqua",
+      "display_name": "Aqua Stadium",
+      "pos": [
+        597.2,
+        -1856.6,
+        2.3
+      ],
+      "region": "Vice Port",
+      "venue_category": "stadium",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "keylento_247",
+      "display_name": "247",
+      "pos": [
+        -2005.4,
+        -5353.8,
+        8.0
+      ],
+      "region": "Key Lento",
+      "venue_category": "convenience_market",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "keylento_north_247",
+      "display_name": "247",
+      "pos": [
+        -2232.5,
+        -3188.1,
+        10.1
+      ],
+      "region": "Key Lento North",
+      "venue_category": "convenience_market",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "portgellhorn_fusion",
+      "display_name": "Fusion",
+      "pos": [
+        -6324.9,
+        3294.2,
+        5.4
+      ],
+      "region": "Port Gellhorn",
+      "venue_category": "commercial",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "proven_v2_capture"
+    },
+    {
+      "slug": "portgellhorn_pawn",
+      "display_name": "Avery Pawn",
+      "pos": [
+        -6367.5,
+        3847.2,
+        17.9
+      ],
+      "region": "Port Gellhorn",
+      "venue_category": "pawn_shop",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "ambrosia_raceway",
+      "display_name": "Ambrosia Raceway Park",
+      "pos": [
+        -2978.9,
+        4638.7,
+        25.7
+      ],
+      "region": "Ambrosia",
+      "venue_category": "sports_park",
+      "environment_type": "outdoor_rural",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "airport_vcia",
+      "display_name": "2853 VCIA Building",
+      "pos": [
+        -1715.8,
+        -1020.1,
+        2.8
+      ],
+      "region": "VCIA Airport",
+      "venue_category": "airport_office",
+      "environment_type": "outdoor_industrial",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "workshop_samuels_carpentry",
+      "display_name": "Samuel's Carpentry",
+      "pos": [
+        -960.0,
+        1126.5,
+        4.6
+      ],
+      "region": "Little Cuba",
+      "venue_category": "workshop_carpentry",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "workshop_ziggys_auto",
+      "display_name": "Ziggy's Auto Shop",
+      "pos": [
+        -1010.4,
+        1259.9,
+        3.8
+      ],
+      "region": "Little Cuba",
+      "venue_category": "workshop_auto",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "workshop_vice_customs",
+      "display_name": "Vice Auto Customs",
+      "pos": [
+        -1621.2,
+        412.1,
+        3.5
+      ],
+      "region": "Vice Industrial",
+      "venue_category": "workshop_auto",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "workshop_janjaks_garage",
+      "display_name": "Janjak's Garage",
+      "pos": [
+        -1250.5,
+        1201.7,
+        5.1
+      ],
+      "region": "Little Cuba",
+      "venue_category": "workshop_garage",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "workshop_buddys_scrap",
+      "display_name": "Buddy's Auto Scrap",
+      "pos": [
+        -2502.0,
+        606.8,
+        4.0
+      ],
+      "region": "West Vice",
+      "venue_category": "workshop_salvage",
+      "environment_type": "outdoor_industrial",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "workshop_brooks_boatworks",
+      "display_name": "Brooks Boatworks",
+      "pos": [
+        -6561.4,
+        4276.1,
+        3.6
+      ],
+      "region": "Port Gellhorn",
+      "venue_category": "workshop_marine",
+      "environment_type": "outdoor_industrial",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "workshop_nova_auto",
+      "display_name": "Nova Auto Repair",
+      "pos": [
+        -2485.6,
+        -3375.0,
+        10.0
+      ],
+      "region": "Hamlet",
+      "venue_category": "workshop_auto",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "gym_dynamix_fitness",
+      "display_name": "Dynamix Fitness",
+      "pos": [
+        -367.3,
+        1510.5,
+        5.4
+      ],
+      "region": "Midtown Vice",
+      "venue_category": "gym",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "sports_kingpin_bowling",
+      "display_name": "Kingpin Bowling",
+      "pos": [
+        -6414.8,
+        3215.7,
+        5.5
+      ],
+      "region": "Port Gellhorn",
+      "venue_category": "recreation_indoor",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "cafe_orquidea",
+      "display_name": "Cafe Orquídea",
+      "pos": [
+        1705.0,
+        1119.6,
+        4.4
+      ],
+      "region": "Vice Beach",
+      "venue_category": "cafe",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "cafe_rositas_cuban",
+      "display_name": "Rosita's Cuban Cafe",
+      "pos": [
+        -1291.5,
+        402.7,
+        5.1
+      ],
+      "region": "Little Cuba",
+      "venue_category": "cafe",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "cafe_robusta_coffee",
+      "display_name": "Robusta Coffee",
+      "pos": [
+        1787.6,
+        476.5,
+        3.7
+      ],
+      "region": "Vice Beach",
+      "venue_category": "cafe",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "cafe_promenade_bistro",
+      "display_name": "Promenade Bistro",
+      "pos": [
+        1737.8,
+        547.7,
+        4.3
+      ],
+      "region": "Vice Beach",
+      "venue_category": "cafe_bistro",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "cafe_robinsons_bakery",
+      "display_name": "Robinsons Bakery",
+      "pos": [
+        -300.1,
+        2297.3,
+        4.5
+      ],
+      "region": "North Vice",
+      "venue_category": "bakery_cafe",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "bar_jacobs_tavern",
+      "display_name": "Jacob's Tavern",
+      "pos": [
+        -1106.6,
+        6478.3,
+        30.7
+      ],
+      "region": "North Leonida",
+      "venue_category": "bar_tavern",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "bar_lolas_cantina",
+      "display_name": "Lola's Cantina",
+      "pos": [
+        -3198.4,
+        4273.6,
+        28.4
+      ],
+      "region": "Ambrosia",
+      "venue_category": "bar_cantina",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "diner_safia_restaurant",
+      "display_name": "Safia Restaurant",
+      "pos": [
+        -1059.2,
+        143.1,
+        3.8
+      ],
+      "region": "Little Cuba",
+      "venue_category": "restaurant",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "office_badger_datacenter",
+      "display_name": "Badger Data Center",
+      "pos": [
+        -759.6,
+        436.6,
+        2.9
+      ],
+      "region": "Downtown Vice",
+      "venue_category": "office_tech",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "office_fleeca_downtown",
+      "display_name": "Fleeca Bank",
+      "pos": [
+        -722.3,
+        -176.6,
+        5.1
+      ],
+      "region": "Downtown Vice",
+      "venue_category": "bank_office",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "civic_vice_hospital",
+      "display_name": "Vice City Hospital",
+      "pos": [
+        -1100.2,
+        947.0,
+        6.6
+      ],
+      "region": "Little Cuba",
+      "venue_category": "hospital_medical",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "civic_fire_station_9",
+      "display_name": "Fire Station 9",
+      "pos": [
+        -800.8,
+        1746.1,
+        5.9
+      ],
+      "region": "Midtown Vice",
+      "venue_category": "fire_station",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "plaza_fenestra",
+      "display_name": "Fenestra Plaza",
+      "pos": [
+        -623.1,
+        -945.0,
+        5.1
+      ],
+      "region": "Downtown South",
+      "venue_category": "plaza",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "plaza_new_quay",
+      "display_name": "New Quay Plaza",
+      "pos": [
+        -459.7,
+        -147.0,
+        7.4
+      ],
+      "region": "Downtown Vice",
+      "venue_category": "plaza",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "mall_shady_grove",
+      "display_name": "Shady Grove Mall",
+      "pos": [
+        -791.7,
+        -253.3,
+        3.0
+      ],
+      "region": "Downtown Vice",
+      "venue_category": "mall_plaza",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "market_blessed",
+      "display_name": "Blessed Market",
+      "pos": [
+        -1091.9,
+        1203.9,
+        5.5
+      ],
+      "region": "Little Cuba",
+      "venue_category": "market",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "market_cane_grocery",
+      "display_name": "Cane Grocery",
+      "pos": [
+        -2796.6,
+        4371.7,
+        23.2
+      ],
+      "region": "Ambrosia",
+      "venue_category": "market_grocery",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "service_la_perle_laundry",
+      "display_name": "La Perle Coin Laundry",
+      "pos": [
+        -1159.1,
+        1189.7,
+        5.0
+      ],
+      "region": "Little Cuba",
+      "venue_category": "laundromat_alley",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "dock_port_vc_terminal",
+      "display_name": "Port VC Terminal",
+      "pos": [
+        236.5,
+        -348.0,
+        5.0
+      ],
+      "region": "Vice Port",
+      "venue_category": "dock_cargo",
+      "environment_type": "outdoor_industrial",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "dock_harrison_harbor",
+      "display_name": "Harrison Harbor",
+      "pos": [
+        1322.3,
+        301.0,
+        3.9
+      ],
+      "region": "Vice Beach West",
+      "venue_category": "dock_marina",
+      "environment_type": "outdoor_coastal",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "dock_brians_marina",
+      "display_name": "Brian's Marina",
+      "pos": [
+        -2519.2,
+        -5888.1,
+        3.7
+      ],
+      "region": "Key Lento",
+      "venue_category": "dock_marina",
+      "environment_type": "outdoor_coastal",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "park_abismo_key_state",
+      "display_name": "Abismo Key State Park",
+      "pos": [
+        -4804.9,
+        -7302.8,
+        4.0
+      ],
+      "region": "Keys",
+      "venue_category": "park_nature",
+      "environment_type": "outdoor_coastal",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "park_wildland_zoo",
+      "display_name": "Wildland Zoo",
+      "pos": [
+        379.3,
+        425.0,
+        4.7
+      ],
+      "region": "Central Vice",
+      "venue_category": "park_zoo",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "rural_ambrosia_farms",
+      "display_name": "Ambrosia Farms",
+      "pos": [
+        -3757.0,
+        4214.1,
+        48.8
+      ],
+      "region": "Ambrosia",
+      "venue_category": "farm_rural",
+      "environment_type": "outdoor_rural",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "warehouse_ac_ambrosia",
+      "display_name": "A. C. Warehouse",
+      "pos": [
+        -2892.5,
+        3722.2,
+        18.0
+      ],
+      "region": "Ambrosia",
+      "venue_category": "warehouse",
+      "environment_type": "outdoor_industrial",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "warehouse_cs_shipping",
+      "display_name": "C. S. Shipping Co.",
+      "pos": [
+        -1509.8,
+        730.0,
+        4.4
+      ],
+      "region": "Vice Port West",
+      "venue_category": "warehouse_freight",
+      "environment_type": "outdoor_industrial",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "construction_hoopla",
+      "display_name": "Hoopla Construction",
+      "pos": [
+        1934.0,
+        1709.3,
+        5.4
+      ],
+      "region": "Vice Beach",
+      "venue_category": "construction_site",
+      "environment_type": "outdoor_industrial",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "construction_midtown",
+      "display_name": "Construction Site",
+      "pos": [
+        53.7,
+        2090.8,
+        3.9
+      ],
+      "region": "Downtown North",
+      "venue_category": "construction_site",
+      "environment_type": "outdoor_industrial",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "airport_vcia_hangar",
+      "display_name": "VCIA Allied Air Hangar",
+      "pos": [
+        -2056.1,
+        -482.4,
+        5.8
+      ],
+      "region": "VCIA Airport",
+      "venue_category": "airport_hangar",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "airport_vcia_terminal",
+      "display_name": "VCIA Central Terminal",
+      "pos": [
+        -2337.4,
+        -763.5,
+        10.1
+      ],
+      "region": "VCIA Airport",
+      "venue_category": "airport_terminal",
+      "environment_type": "semi_indoor",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    },
+    {
+      "slug": "hotel_banner_spa",
+      "display_name": "Banner Hotel & Spa",
+      "pos": [
+        -734.6,
+        -461.9,
+        3.7
+      ],
+      "region": "Downtown South",
+      "venue_category": "hotel_plaza",
+      "environment_type": "outdoor_urban",
+      "use_pavement_snap": true,
+      "verified_source": "ViceMenu_0.36.0"
+    }
+  ],
+  "collaborative_tasks_and_animations": {
+    "verified_prop_spawning_scenarios": [
+      {
+        "slug": "selfie_phone",
+        "hash_hex": "0x966B6182",
+        "hash_int": 2523619714,
+        "vicemenu_label": "stand cellphone camera selfie male average",
+        "category": "phone_camera",
+        "description": "Auto-spawns smartphone in hand, selfie pose"
+      },
+      {
+        "slug": "camera_phone",
+        "hash_hex": "0xF7356024",
+        "hash_int": 4147470372,
+        "vicemenu_label": "stand cellphone camera male average",
+        "category": "phone_camera",
+        "description": "Auto-spawns smartphone in hand, taking photo"
+      },
+      {
+        "slug": "camera_phone_overhead",
+        "hash_hex": "0x8DCC66AD",
+        "hash_int": 2378983085,
+        "vicemenu_label": "stand cellphone camera overhead male average",
+        "category": "phone_camera",
+        "description": "Overhead smartphone recording pose"
+      },
+      {
+        "slug": "texting_phone",
+        "hash_hex": "0xA98783F1",
+        "hash_int": 2844230641,
+        "vicemenu_label": "stand cellphone male average",
+        "category": "phone_camera",
+        "description": "Standing smartphone texting/browsing"
+      },
+      {
+        "slug": "pay_terminal_phone",
+        "hash_hex": "0xFED8352F",
+        "hash_int": 4275582255,
+        "vicemenu_label": "stand cellphone payterminal male average",
+        "category": "phone_camera",
+        "description": "Smartphone contactless tap/pay"
+      },
+      {
+        "slug": "dslr_take_photo",
+        "hash_hex": "0x7A36875A",
+        "hash_int": 2050393946,
+        "vicemenu_label": "stand camera takephoto male average",
+        "category": "phone_camera",
+        "description": "Standing camera photo capture"
+      },
+      {
+        "slug": "clipboard_inventory",
+        "hash_hex": "0xD5BA327D",
+        "hash_int": 3585749629,
+        "vicemenu_label": "stand clipboard inventory male average",
+        "category": "office_work",
+        "description": "Standing clipboard inventory check"
+      },
+      {
+        "slug": "tablet_stand",
+        "hash_hex": "0x671519D0",
+        "hash_int": 1729436112,
+        "vicemenu_label": "stand tablet male average",
+        "category": "office_work",
+        "description": "Standing tablet inspection"
+      },
+      {
+        "slug": "write_notebook",
+        "hash_hex": "0x34609DAC",
+        "hash_int": 878747052,
+        "vicemenu_label": "stand write notebook male average",
+        "category": "office_work",
+        "description": "Standing notebook writing"
+      },
+      {
+        "slug": "counter_laptop",
+        "hash_hex": "0x478E9675",
+        "hash_int": 1200526965,
+        "vicemenu_label": "stand counter laptop male average",
+        "category": "office_work",
+        "description": "Standing laptop work at counter"
+      },
+      {
+        "slug": "scan_warehouse_box",
+        "hash_hex": "0x06F53FB5",
+        "hash_int": 116735925,
+        "vicemenu_label": "stand scan box warehouseshelf male average",
+        "category": "office_work",
+        "description": "Standing barcode scanning box"
+      },
+      {
+        "slug": "check_map",
+        "hash_hex": "0xE7FE060B",
+        "hash_int": 3892184587,
+        "vicemenu_label": "stand checkmap male average",
+        "category": "office_work",
+        "description": "Standing map inspection"
+      },
+      {
+        "slug": "read_magazine",
+        "hash_hex": "0x45252D74",
+        "hash_int": 1160064372,
+        "vicemenu_label": "stand read magazine male average",
+        "category": "office_work",
+        "description": "Standing magazine reading"
+      },
+      {
+        "slug": "binoculars_look",
+        "hash_hex": "0x9DFF1839",
+        "hash_int": 2650740793,
+        "vicemenu_label": "stand binoculars male average",
+        "category": "office_work",
+        "description": "Standing binoculars observation"
+      },
+      {
+        "slug": "drill_wall",
+        "hash_hex": "0x4EDF0519",
+        "hash_int": 1323238681,
+        "vicemenu_label": "stand drill wall male average",
+        "category": "workshop_tools",
+        "description": "Standing power-drill operation"
+      },
+      {
+        "slug": "hammer_wall",
+        "hash_hex": "0x9315BEAD",
+        "hash_int": 2467675821,
+        "vicemenu_label": "stand hammer wall male average",
+        "category": "workshop_tools",
+        "description": "Standing hammer work"
+      },
+      {
+        "slug": "kneel_hammer_ground",
+        "hash_hex": "0x27E63611",
+        "hash_int": 669398545,
+        "vicemenu_label": "kneel hammer ground male average",
+        "category": "workshop_tools",
+        "description": "Kneeling hammer work on ground"
+      },
+      {
+        "slug": "kneel_anglegrinder",
+        "hash_hex": "0x0A7E6674",
+        "hash_int": 176055924,
+        "vicemenu_label": "kneel anglegrinder ground male average",
+        "category": "workshop_tools",
+        "description": "Kneeling angle-grinder metal work"
+      },
+      {
+        "slug": "weld_counter",
+        "hash_hex": "0xE4166A86",
+        "hash_int": 3826674310,
+        "vicemenu_label": "stand weld counter male average",
+        "category": "workshop_tools",
+        "description": "Standing workbench welding"
+      },
+      {
+        "slug": "clean_carpart_bench",
+        "hash_hex": "0x87E0781F",
+        "hash_int": 2279634975,
+        "vicemenu_label": "stand workbench clean carpart male average",
+        "category": "workshop_tools",
+        "description": "Standing car-part cleaning at workbench"
+      },
+      {
+        "slug": "repair_generator",
+        "hash_hex": "0x821E9167",
+        "hash_int": 2183041383,
+        "vicemenu_label": "prop generator repair male average",
+        "category": "workshop_tools",
+        "description": "Standing generator repair"
+      },
+      {
+        "slug": "inspect_car_undercarriage",
+        "hash_hex": "0x2CD80E44",
+        "hash_int": 752356932,
+        "vicemenu_label": "stand inspect caronlift undercarriage male average",
+        "category": "workshop_tools",
+        "description": "Mechanic undercarriage inspection"
+      },
+      {
+        "slug": "clean_counter_spraybottle",
+        "hash_hex": "0x36D38CE5",
+        "hash_int": 919833829,
+        "vicemenu_label": "stand clean counter spraybottle male average",
+        "category": "cleaning_garden",
+        "description": "Spraying & wiping counter with spraybottle"
+      },
+      {
+        "slug": "clean_table_spraybottle",
+        "hash_hex": "0x0CD3EC7B",
+        "hash_int": 215215227,
+        "vicemenu_label": "stand clean table spraybottle male average",
+        "category": "cleaning_garden",
+        "description": "Spraying & wiping table with spraybottle"
+      },
+      {
+        "slug": "clean_window",
+        "hash_hex": "0x435A0DA1",
+        "hash_int": 1129975201,
+        "vicemenu_label": "stand clean window male average",
+        "category": "cleaning_garden",
+        "description": "Window cleaning motion"
+      },
+      {
+        "slug": "mop_floor",
+        "hash_hex": "0x2BAB131E",
+        "hash_int": 732631838,
+        "vicemenu_label": "stand mop floor male average",
+        "category": "cleaning_garden",
+        "description": "Standing floor mopping"
+      },
+      {
+        "slug": "sweep_pushbroom",
+        "hash_hex": "0xD12777CE",
+        "hash_int": 3509024718,
+        "vicemenu_label": "stand sweep withpushbroom male average",
+        "category": "cleaning_garden",
+        "description": "Standing pushbroom sweeping"
+      },
+      {
+        "slug": "sweep_strawbroom",
+        "hash_hex": "0x359B2A4B",
+        "hash_int": 899361355,
+        "vicemenu_label": "stand sweep withstrawbroom male average",
+        "category": "cleaning_garden",
+        "description": "Standing strawbroom sweeping"
+      },
+      {
+        "slug": "sweep_dustpan",
+        "hash_hex": "0x5D59F505",
+        "hash_int": 1566176517,
+        "vicemenu_label": "stand sweep withdustpan male average",
+        "category": "cleaning_garden",
+        "description": "Sweeping with broom and dustpan"
+      },
+      {
+        "slug": "wateringcan_planters",
+        "hash_hex": "0xF585EC47",
+        "hash_int": 4119194695,
+        "vicemenu_label": "stand wateringcan planters female average",
+        "category": "cleaning_garden",
+        "description": "Watering planters with watering can"
+      },
+      {
+        "slug": "rake_ground",
+        "hash_hex": "0x37B14947",
+        "hash_int": 934365511,
+        "vicemenu_label": "stand rake male average",
+        "category": "cleaning_garden",
+        "description": "Garden raking"
+      },
+      {
+        "slug": "hedgeclippers",
+        "hash_hex": "0xD1BA5830",
+        "hash_int": 3518650416,
+        "vicemenu_label": "stand hedgeclippers male average",
+        "category": "cleaning_garden",
+        "description": "Manual hedge clipping"
+      },
+      {
+        "slug": "hedgetrimmer",
+        "hash_hex": "0x802A21FA",
+        "hash_int": 2150244858,
+        "vicemenu_label": "stand hedgetrimmer male average",
+        "category": "cleaning_garden",
+        "description": "Powered hedge trimming"
+      },
+      {
+        "slug": "leafblower",
+        "hash_hex": "0x91CDDBB7",
+        "hash_int": 2446187447,
+        "vicemenu_label": "stand leafblower male average",
+        "category": "cleaning_garden",
+        "description": "Handheld leafblower operation"
+      },
+      {
+        "slug": "grabberarm_trash",
+        "hash_hex": "0x6FCA9678",
+        "hash_int": 1875547768,
+        "vicemenu_label": "stand grabberarm pickup trash female average",
+        "category": "cleaning_garden",
+        "description": "Trash pickup with reacher grabber"
+      },
+      {
+        "slug": "carry_pickup_box",
+        "hash_hex": "0x779AF551",
+        "hash_int": 2006644049,
+        "vicemenu_label": "carry pickup box 1 male average",
+        "category": "carry_transfer",
+        "description": "Pick up cardboard box bimanually"
+      },
+      {
+        "slug": "carry_putdown_box",
+        "hash_hex": "0x3B0545B0",
+        "hash_int": 990201264,
+        "vicemenu_label": "carry putdown box male average",
+        "category": "carry_transfer",
+        "description": "Put down cardboard box bimanually"
+      },
+      {
+        "slug": "carry_putdown_clipboard",
+        "hash_hex": "0xED1D17EB",
+        "hash_int": 3978106859,
+        "vicemenu_label": "carry putdown clipboard male average",
+        "category": "carry_transfer",
+        "description": "Set down clipboard"
+      },
+      {
+        "slug": "carry_putdown_drill",
+        "hash_hex": "0x99ABDB12",
+        "hash_int": 2578176786,
+        "vicemenu_label": "carry putdown drill ground male average",
+        "category": "carry_transfer",
+        "description": "Set down power drill"
+      },
+      {
+        "slug": "carry_putdown_hammer",
+        "hash_hex": "0x07402B8A",
+        "hash_int": 121645962,
+        "vicemenu_label": "carry putdown hammer counter male average",
+        "category": "carry_transfer",
+        "description": "Set down hammer on counter"
+      },
+      {
+        "slug": "carry_putdown_scanner",
+        "hash_hex": "0x302F756D",
+        "hash_int": 808416621,
+        "vicemenu_label": "carry putdown scanner male average",
+        "category": "carry_transfer",
+        "description": "Set down handheld scanner"
+      },
+      {
+        "slug": "carry_putdown_spraybottlerag",
+        "hash_hex": "0x5A9D66A8",
+        "hash_int": 1520264872,
+        "vicemenu_label": "carry putdown spraybottlerag male average",
+        "category": "carry_transfer",
+        "description": "Set down spraybottle and rag"
+      },
+      {
+        "slug": "carry_putdown_tablet",
+        "hash_hex": "0xE2E75C5D",
+        "hash_int": 3806813277,
+        "vicemenu_label": "carry putdown tablet counter male average",
+        "category": "carry_transfer",
+        "description": "Set down tablet on counter"
+      },
+      {
+        "slug": "carry_putdown_wateringcan",
+        "hash_hex": "0xE1E8D144",
+        "hash_int": 3790131524,
+        "vicemenu_label": "carry putdown wateringcan female average",
+        "category": "carry_transfer",
+        "description": "Set down watering can"
+      },
+      {
+        "slug": "carry_putdown_drink_table",
+        "hash_hex": "0x08DA83F6",
+        "hash_int": 148538358,
+        "vicemenu_label": "carry putdown drink ontable male average",
+        "category": "carry_transfer",
+        "description": "Set down beverage on table"
+      },
+      {
+        "slug": "stand_drink",
+        "hash_hex": "0x68AA60CB",
+        "hash_int": 1755996363,
+        "vicemenu_label": "stand drink male average",
+        "category": "food_drink",
+        "description": "Standing beverage drinking"
+      },
+      {
+        "slug": "stand_drink_cellphone",
+        "hash_hex": "0xF65E45FB",
+        "hash_int": 4133373435,
+        "vicemenu_label": "stand drink cellphone male average",
+        "category": "food_drink",
+        "description": "Bimanual drink + smartphone multitasking"
+      },
+      {
+        "slug": "stand_proteinshake",
+        "hash_hex": "0x9D696A5A",
+        "hash_int": 2640931418,
+        "vicemenu_label": "stand proteinshake male average",
+        "category": "food_drink",
+        "description": "Shaking/drinking protein shaker"
+      },
+      {
+        "slug": "stand_eat_sandwich",
+        "hash_hex": "0xA399EA23",
+        "hash_int": 2744773155,
+        "vicemenu_label": "stand eat handheldfood sandwich male average",
+        "category": "food_drink",
+        "description": "Standing eating handheld sandwich"
+      },
+      {
+        "slug": "flattopgrill_cook_meat",
+        "hash_hex": "0x53DFBB0E",
+        "hash_int": 1407171342,
+        "vicemenu_label": "prop flattopgrill cook meat male average",
+        "category": "food_drink",
+        "description": "Flat-top kitchen grill cooking"
+      },
+      {
+        "slug": "flattopgrill_cook_veggies",
+        "hash_hex": "0x871DAEFC",
+        "hash_int": 2266869500,
+        "vicemenu_label": "prop flattopgrill cook veggies male average",
+        "category": "food_drink",
+        "description": "Flat-top kitchen vegetable cooking"
+      },
+      {
+        "slug": "dumbbell_frontraises",
+        "hash_hex": "0x66013227",
+        "hash_int": 1711354407,
+        "vicemenu_label": "stand dumbbell frontraises male average",
+        "category": "fitness_sports",
+        "description": "Bilateral dumbbell front raises"
+      },
+      {
+        "slug": "dumbbell_shrug",
+        "hash_hex": "0x21DB11A2",
+        "hash_int": 568005026,
+        "vicemenu_label": "stand dumbbell shrug male average",
+        "category": "fitness_sports",
+        "description": "Bilateral dumbbell shrugs"
+      },
+      {
+        "slug": "dumbbell_curls",
+        "hash_hex": "0x1C1FF1BA",
+        "hash_int": 471855546,
+        "vicemenu_label": "stand curls botharmsalternating male average",
+        "category": "fitness_sports",
+        "description": "Alternating dumbbell bicep curls"
+      },
+      {
+        "slug": "stand_squats",
+        "hash_hex": "0x72CD03E6",
+        "hash_int": 1926038502,
+        "vicemenu_label": "stand squats male average",
+        "category": "fitness_sports",
+        "description": "Bodyweight gym squats"
+      },
+      {
+        "slug": "stretch_arms",
+        "hash_hex": "0xD9FB3C93",
+        "hash_int": 3657120915,
+        "vicemenu_label": "stand stretch arms male average",
+        "category": "fitness_sports",
+        "description": "Standing arm stretch"
+      },
+      {
+        "slug": "stand_armscrossed",
+        "hash_hex": "0x240964F6",
+        "hash_int": 604595446,
+        "vicemenu_label": "stand armscrossed male average",
+        "category": "social_neutral",
+        "description": "Standing arms crossed listening"
+      },
+      {
+        "slug": "squat_ground",
+        "hash_hex": "0x42ABB12B",
+        "hash_int": 1118548267,
+        "vicemenu_label": "squat ground male average",
+        "category": "social_neutral",
+        "description": "Ground squat / low inspection"
+      },
+      {
+        "slug": "kneel_browse_box",
+        "hash_hex": "0x173F7AA1",
+        "hash_int": 390036129,
+        "vicemenu_label": "kneel browse box male average",
+        "category": "social_neutral",
+        "description": "Kneeling inspecting box contents"
+      }
+    ],
+    "verified_standing_gestures": {
+      "male_standing": {
+        "dict": "gameplay@gestures@amb@male@common@standing",
+        "clips": [
+          "m_neu_greet_frontmid_r_001",
+          "m_pos_greet_frontmid_r_001",
+          "m_pos_greet_frontmid_r_002",
+          "m_pos_point_frontmid_r_001",
+          "m_pos_point_frontmid_r_002",
+          "m_pos_callout_fronthigh_r_001",
+          "m_pos_cheer_frontmid_lr_001",
+          "m_calm_stop_frontmid_r_002",
+          "m_neg_headshake_001",
+          "m_desp_pointself_frontmid_lr_001"
+        ]
+      },
+      "female_standing": {
+        "dict": "gameplay@gestures@amb@female@common@standing",
+        "clips": [
+          "f_pos_greet_frontmid_r_001",
+          "f_pos_greet_frontmid_r_002",
+          "f_pos_greet_frontmid_r_004",
+          "f_callout_frontmid_r_001",
+          "f_callout_frontmid_lr_001",
+          "f_conf_punct_frontmid_lr_001",
+          "f_defuse_openarms_sidelow_r_002",
+          "f_desp_point_frontmid_lr_002",
+          "f_neg_shrug_frontmid_lr_001",
+          "f_cheer_punct_frontmid_r_001"
+        ]
+      }
+    },
+    "verified_atlas_carry_and_work_dicts": [
+      "ambient@scenarios@carry@pickup@box@1@male_a@average@base",
+      "ambient@scenarios@carry@pickup@broomwithdustpan@male_a@average@base",
+      "ambient@scenarios@carry@pickup@clipboard@male_a@average@base",
+      "ambient@scenarios@carry@pickup@drill@ground@male_a@average@base",
+      "ambient@scenarios@carry@pickup@drink@onbar@female_a@average@base",
+      "ambient@scenarios@carry@pickup@drink@onbar@male_a@average@base",
+      "ambient@scenarios@carry@pickup@drink@ontable@female_a@average@base",
+      "ambient@scenarios@carry@pickup@drink@ontable@male_a@average@base",
+      "ambient@scenarios@carry@pickup@dumbbell@botharms@rack@male_a@average@base",
+      "ambient@scenarios@carry@pickup@dumbbell@leftarm@rack@male_a@average@base",
+      "ambient@scenarios@carry@pickup@dumbbell@rightarm@rack@male_a@average@base",
+      "ambient@scenarios@carry@pickup@golfball@hole@male_a@average@base",
+      "ambient@scenarios@carry@pickup@golfclub@cart@male_a@average@base",
+      "ambient@scenarios@carry@pickup@golfclub@ground@male_a@average@base",
+      "ambient@scenarios@carry@pickup@grabberarm@trashbag@ground@female_a@average@base",
+      "ambient@scenarios@carry@pickup@hammer@counter@male_a@average@base",
+      "ambient@scenarios@carry@pickup@hedgeclipper@ground@male_a@average@base",
+      "ambient@scenarios@carry@pickup@hedgetrimmer@ground@male_a@average@base",
+      "ambient@scenarios@carry@pickup@jackhammer@male_a@average@base",
+      "ambient@scenarios@carry@pickup@leafblower@ground@male_a@average@base",
+      "ambient@scenarios@carry@pickup@magazine@table@male_a@average@base",
+      "ambient@scenarios@carry@pickup@proteinshaker@ground@male_a@average@base",
+      "ambient@scenarios@carry@pickup@pushbroom@male_a@average@base",
+      "ambient@scenarios@carry@pickup@rag@male_a@average@base",
+      "ambient@scenarios@carry@pickup@rake@ground@male_a@average@base",
+      "ambient@scenarios@carry@pickup@sack@concrete@male_a@average@base",
+      "ambient@scenarios@carry@pickup@scanner@male_a@average@base",
+      "ambient@scenarios@carry@pickup@spraybottlerag@male_a@average@base",
+      "ambient@scenarios@carry@pickup@strawbroom@male_a@average@base",
+      "ambient@scenarios@carry@pickup@tablet@coffeetable@male_a@average@base",
+      "ambient@scenarios@carry@pickup@tablet@counter@male_a@average@base",
+      "ambient@scenarios@carry@pickup@tablet@table@male_a@average@base",
+      "ambient@scenarios@carry@pickup@wateringcan@female_a@average@base",
+      "ambient@scenarios@carry@pickup@weedwacker@male_a@average@base",
+      "ambient@scenarios@carry@putdown@box@1@male_a@average@base",
+      "ambient@scenarios@carry@putdown@broomwithdustpan@male_a@average@base",
+      "ambient@scenarios@carry@putdown@clipboard@male_a@average@base",
+      "ambient@scenarios@carry@putdown@drill@ground@male_a@average@base",
+      "ambient@scenarios@carry@putdown@drink@onbar@male_a@average@base",
+      "ambient@scenarios@carry@putdown@drink@ontable@male_a@average@base",
+      "ambient@scenarios@carry@putdown@dumbbell@botharms@rack@male_a@average@base",
+      "ambient@scenarios@carry@putdown@dumbbell@leftarm@rack@male_a@average@base",
+      "ambient@scenarios@carry@putdown@dumbbell@rightarm@rack@male_a@average@base",
+      "ambient@scenarios@carry@putdown@golfclub@cart@male_a@average@base",
+      "ambient@scenarios@carry@putdown@golfclub@ground@male_a@average@base",
+      "ambient@scenarios@carry@putdown@grabberarm@trashbag@ground@female_a@average@base",
+      "ambient@scenarios@carry@putdown@hammer@counter@male_a@average@base",
+      "ambient@scenarios@carry@putdown@hedgeclipper@ground@male_a@average@base",
+      "ambient@scenarios@carry@putdown@hedgetrimmer@ground@male_a@average@base",
+      "ambient@scenarios@carry@putdown@jackhammer@male_a@average@base",
+      "ambient@scenarios@carry@putdown@leafblower@ground@male_a@average@base",
+      "ambient@scenarios@carry@putdown@magazine@table@male_a@average@base",
+      "ambient@scenarios@carry@putdown@proteinshaker@ground@male_a@average@base",
+      "ambient@scenarios@carry@putdown@pushbroom@male_a@average@base",
+      "ambient@scenarios@carry@putdown@rag@male_a@average@base",
+      "ambient@scenarios@carry@putdown@rake@ground@male_a@average@base",
+      "ambient@scenarios@carry@putdown@sack@concrete@male_a@average@base",
+      "ambient@scenarios@carry@putdown@scanner@male_a@average@base",
+      "ambient@scenarios@carry@putdown@spraybottlerag@male_a@average@base",
+      "ambient@scenarios@carry@putdown@strawbroom@male_a@average@base",
+      "ambient@scenarios@carry@putdown@tablet@coffeetable@male_a@average@base",
+      "ambient@scenarios@carry@putdown@tablet@counter@male_a@average@base",
+      "ambient@scenarios@carry@putdown@tablet@table@male_a@average@base",
+      "ambient@scenarios@carry@putdown@wateringcan@female_a@average@base",
+      "ambient@scenarios@carry@putdown@weedwacker@male_a@average@base",
+      "ambient@scenarios@stand@clean@counter@spraybottle@male_a@average@base",
+      "ambient@scenarios@stand@clean@table@spraybottle@male_a@average@base",
+      "ambient@scenarios@stand@clipboard@inventory@male_a@average@base",
+      "ambient@scenarios@stand@dumbbell@frontraises@male_a@average@base",
+      "ambient@scenarios@stand@dumbbell@shrug@male_a@average@base",
+      "ambient@scenarios@stand@hammer@wall@male_a@average@base",
+      "ambient@scenarios@stand@mop@floor@bucket@work@male_a@average@base",
+      "ambient@scenarios@stand@scan@box@warehouseshelf@male_a@average@base",
+      "ambient@scenarios@stand@sweep@withpushbroom@male_a@average@base",
+      "ambient@scenarios@stand@sweep@withstrawbroom@male_a@average@base",
+      "ambient@scenarios@stand@tablet@male_a@average@base"
+    ],
+    "atlas_summary": {
+      "total_anim_dicts": 5612,
+      "total_base_scenario_clips": 1645,
+      "has_explicit_handover_dict": false,
+      "handover_implementation_note": "gta6_interaction_atlas.json contains 105 grasp_carry_manip base clips (34 pickup + 32 putdown + 39 tool/clean/clipboard/tablet/scan/dumbbell clips), 428 food_drink_bar clips, 181 phone_tech_face clips, and 19 fitness_sports clips, but no single dedicated two-person give/take dict. True two-person handovers are achieved cleanly by combining: (1) TASK::TASK_GO_TO_ENTITY / nav.walk approach -> (2) TASK::TASK_TURN_PED_TO_FACE_ENTITY + TASK::VI_TASK_LOOK_AT -> (3) giver carry/putdown + additive vh.bones arm extension -> (4) mid-transfer ENTITY::DETACH_ENTITY + ENTITY::ATTACH_ENTITY_TO_ENTITY from actor_1 SKEL_R_HAND (0x590E) to actor_2 SKEL_R_HAND (0x590E) or SKEL_L_HAND (0x872E) -> (5) receiver pickup/inspect/use scenario!"
+    },
+    "collaborative_choreography_recipes": [
+      {
+        "id": "collab_01_parcel_box_handover",
+        "description": "Delivery courier approaches recipient carrying cardboard parcel box, extends arms, transfers box via detach/re-attach at midpoint, recipient receives and inspects",
+        "actor_1_strata": [
+          "gloved_medical_food_service",
+          "gloved_trades_industrial"
+        ],
+        "actor_2_strata": [
+          "cultural_skin_tone_everyday",
+          "elderly_seniors",
+          "body_morphology_diverse"
+        ],
+        "props": [
+          "prop_am_box_cardboard_01a",
+          "prop_am_box_cardboard_02a",
+          "prop_am_crate_mail_gopostal_01a",
+          "prop_am_food_box_pizza_01a"
+        ],
+        "grasp_archetype": "bimanual_box",
+        "phases": [
+          {
+            "phase": "01_approach",
+            "actor_1": "TASK::TASK_GO_TO_ENTITY(a1, a2, -1, 1.15, 1.0) + prop attached",
+            "actor_2": "TASK::TASK_TURN_PED_TO_FACE_ENTITY(a2, a1, 2000, 0, 0, 0)"
+          },
+          {
+            "phase": "02_extend_offer",
+            "actor_1": "scenario 0x779AF551 (carry_pickup_box) + vh.bones forward shoulder/elbow reach",
+            "actor_2": "gesture greet/point + vh.bones reciprocal reach"
+          },
+          {
+            "phase": "03_transfer_contact",
+            "actor_1": "ENTITY::DETACH_ENTITY(prop, false, false)",
+            "actor_2": "ENTITY::ATTACH_ENTITY_TO_ENTITY(prop, a2, bone(0x590E), bimanual_box)"
+          },
+          {
+            "phase": "04_receive_inspect",
+            "actor_1": "gesture m_pos_greet_frontmid_r_001 / clipboard 0xD5BA327D",
+            "actor_2": "scenario 0x3B0545B0 (carry_putdown_box) or hold"
+          }
+        ]
+      },
+      {
+        "id": "collab_02_workshop_tool_pass",
+        "description": "Gloved mechanic/tradesperson hands wrench, drill, or hammer to coworker at auto shop / carpentry workbench",
+        "actor_1_strata": [
+          "gloved_trades_industrial"
+        ],
+        "actor_2_strata": [
+          "gloved_trades_industrial",
+          "body_morphology_diverse"
+        ],
+        "props": [
+          "prop_am_tool_wrench_01a",
+          "prop_am_tool_drill_01a",
+          "prop_am_tool_hammer_01a",
+          "prop_am_tool_screwdriver_01a",
+          "prop_am_tool_pliers_01a"
+        ],
+        "grasp_archetype": "tool_handle",
+        "phases": [
+          {
+            "phase": "01_work_context",
+            "actor_1": "scenario 0x87E0781F or 0x9315BEAD",
+            "actor_2": "scenario 0xD5BA327D (clipboard) + face a1"
+          },
+          {
+            "phase": "02_reach_pass",
+            "actor_1": "TASK_TURN_PED_TO_FACE_ENTITY + vh.bones R_UPPERARM/R_FOREARM extend + tool attached",
+            "actor_2": "vh.bones R_UPPERARM/R_FOREARM reach"
+          },
+          {
+            "phase": "03_handover_swap",
+            "actor_1": "DETACH_ENTITY(tool)",
+            "actor_2": "ATTACH_ENTITY_TO_ENTITY(tool, a2, bone(0x590E), tool_handle)"
+          },
+          {
+            "phase": "04_use_tool",
+            "actor_1": "scenario 0x240964F6 / gesture point",
+            "actor_2": "scenario 0x4EDF0519 (drill) or 0x9315BEAD (hammer)"
+          }
+        ]
+      },
+      {
+        "id": "collab_03_cafe_drink_food_serve",
+        "description": "Barista or cafe server hands coffee cup, water bottle, or sandwich to customer across sidewalk cafe / bistro",
+        "actor_1_strata": [
+          "gloved_medical_food_service"
+        ],
+        "actor_2_strata": [
+          "cultural_skin_tone_everyday",
+          "elderly_seniors",
+          "fitness_athletes"
+        ],
+        "props": [
+          "prop_am_cup_coffee_01a",
+          "prop_am_cup_cafecito_01a",
+          "prop_am_drinkable_raine_bottle_01a_open",
+          "prop_am_eat_sandwich_sub_cuban_01a"
+        ],
+        "grasp_archetype": "cylinder_wrap",
+        "phases": [
+          {
+            "phase": "01_prepare_approach",
+            "actor_1": "TASK_GO_TO_ENTITY(a1, a2, -1, 1.05, 1.0) + drink attached",
+            "actor_2": "scenario 0xA98783F1 (texting_phone)"
+          },
+          {
+            "phase": "02_offer_cup",
+            "actor_1": "face a2 + vh.bones right-hand offer",
+            "actor_2": "face a1 + vh.bones receive reach"
+          },
+          {
+            "phase": "03_handover",
+            "actor_1": "DETACH_ENTITY(cup)",
+            "actor_2": "ATTACH_ENTITY_TO_ENTITY(cup, a2, bone(0x590E), cylinder_wrap)"
+          },
+          {
+            "phase": "04_consume_social",
+            "actor_1": "scenario 0x671519D0 (tablet) or gesture greet",
+            "actor_2": "scenario 0x68AA60CB (stand_drink) or 0xA399EA23 (eat_sandwich)"
+          }
+        ]
+      },
+      {
+        "id": "collab_04_clipboard_tablet_inspection",
+        "description": "Supervisor & technician inspect work site, pass tablet or clipboard, point and discuss",
+        "actor_1_strata": [
+          "gloved_trades_industrial",
+          "cultural_skin_tone_everyday"
+        ],
+        "actor_2_strata": [
+          "gloved_trades_industrial",
+          "gloved_medical_food_service"
+        ],
+        "props": [
+          "prop_am_ped_clipboard_01a",
+          "prop_am_tablet_01a",
+          "prop_am_scanner_barcode_01a",
+          "prop_am_notebook_01a"
+        ],
+        "grasp_archetype": "palm_flat",
+        "phases": [
+          {
+            "phase": "01_co_inspect",
+            "actor_1": "scenario 0xD5BA327D (clipboard_inventory)",
+            "actor_2": "scenario 0x06F53FB5 (scan_warehouse_box)"
+          },
+          {
+            "phase": "02_point_discuss",
+            "actor_1": "gesture m_pos_point_frontmid_r_001",
+            "actor_2": "gesture f_conf_punct_frontmid_lr_001"
+          },
+          {
+            "phase": "03_pass_tablet",
+            "actor_1": "DETACH_ENTITY(tablet)",
+            "actor_2": "ATTACH_ENTITY_TO_ENTITY(tablet, a2, bone(0x872E), palm_flat)"
+          },
+          {
+            "phase": "04_review",
+            "actor_1": "scenario 0x240964F6",
+            "actor_2": "scenario 0x671519D0 (tablet_stand)"
+          }
+        ]
+      },
+      {
+        "id": "collab_05_cleaning_gardening_team",
+        "description": "Two maintenance / cleaning / landscaping crew members work side-by-side with broom, mop, spray bottle, watering can, and bucket",
+        "actor_1_strata": [
+          "gloved_trades_industrial"
+        ],
+        "actor_2_strata": [
+          "gloved_trades_industrial",
+          "elderly_seniors"
+        ],
+        "props": [
+          "prop_am_tool_broom_01a",
+          "prop_am_cleaner_spray_01a",
+          "prop_am_bucket_02a",
+          "prop_am_wateringcan_01a",
+          "prop_am_cs_rag_01a"
+        ],
+        "grasp_archetype": "long_shaft",
+        "phases": [
+          {
+            "phase": "01_parallel_work",
+            "actor_1": "scenario 0xD12777CE (sweep_pushbroom)",
+            "actor_2": "scenario 0x36D38CE5 (clean_counter_spraybottle)"
+          },
+          {
+            "phase": "02_approach_exchange",
+            "actor_1": "TASK_GO_TO_ENTITY + pass spraybottle/bucket",
+            "actor_2": "TASK_TURN_PED_TO_FACE_ENTITY + receive"
+          },
+          {
+            "phase": "03_swap_prop",
+            "actor_1": "DETACH + ATTACH bucket/rag",
+            "actor_2": "ATTACH spraybottle/broom"
+          },
+          {
+            "phase": "04_resume_work",
+            "actor_1": "scenario 0x2BAB131E (mop_floor)",
+            "actor_2": "scenario 0xF585EC47 (wateringcan_planters)"
+          }
+        ]
+      },
+      {
+        "id": "collab_06_gym_fitness_spotter_pass",
+        "description": "Two gym athletes or cyclist/trainer pass dumbbell, protein shaker, towel, or basketball during workout",
+        "actor_1_strata": [
+          "fitness_athletes",
+          "gloved_sports_riders_patrol"
+        ],
+        "actor_2_strata": [
+          "fitness_athletes",
+          "body_morphology_diverse"
+        ],
+        "props": [
+          "prop_am_dumbbell_01a",
+          "prop_am_basketball_01a",
+          "prop_am_cs_towel_folded_01a",
+          "prop_am_drinkable_raine_bottle_01a_open"
+        ],
+        "grasp_archetype": "cylinder_wrap",
+        "phases": [
+          {
+            "phase": "01_workout",
+            "actor_1": "scenario 0x1C1FF1BA (dumbbell_curls)",
+            "actor_2": "scenario 0xD9FB3C93 (stretch_arms)"
+          },
+          {
+            "phase": "02_pass_gear",
+            "actor_1": "face a2 + vh.bones extend",
+            "actor_2": "face a1 + vh.bones receive"
+          },
+          {
+            "phase": "03_transfer",
+            "actor_1": "DETACH_ENTITY(dumbbell_or_bottle)",
+            "actor_2": "ATTACH_ENTITY_TO_ENTITY(..., a2, bone(0x590E), cylinder_wrap)"
+          },
+          {
+            "phase": "04_followup",
+            "actor_1": "scenario 0x9D696A5A (proteinshake)",
+            "actor_2": "scenario 0x66013227 (dumbbell_frontraises)"
+          }
+        ]
+      }
+    ]
+  }
+}

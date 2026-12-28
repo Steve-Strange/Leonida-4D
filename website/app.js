@@ -398,6 +398,8 @@
       contactChartLegend.innerHTML = '<span><i style="background:var(--cyan)"></i>OBB Volume Tightness (&times; vs sphere)</span><span><i style="background:#10b981"></i>Normal Coherence (%)</span>';
     } else if (mode === "fingers") {
       contactChartLegend.innerHTML = '<span><i style="background:#f43f5e"></i>Before (Skeleton IK)</span><span><i style="background:#10b981"></i>After (+Exact-SDF Physics)</span><span><i style="background:transparent;border-top:2px dashed #10b981;height:0;width:14px;border-radius:0;"></i>5.0 mm Stable Threshold</span>';
+    } else if (mode === "gravity") {
+      contactChartLegend.innerHTML = '<span><i style="background:#f43f5e"></i>Before (Raw IK Drop Rate %)</span><span><i style="background:#10b981"></i>After (Stage-C Exact-SDF Drop Rate % &darr;)</span>';
     } else {
       contactChartLegend.innerHTML = '<span><i style="background:#f43f5e"></i>Before (Skeleton IK)</span><span><i style="background:#10b981"></i>After (+Exact-SDF Physics)</span>';
     }
@@ -598,6 +600,72 @@
     contactChartHost.innerHTML = `<svg class="svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Canonical surface fusion tightness and normal coherence across safe everyday objects">${body}</svg>`;
   }
 
+  function renderContactGravityChart() {
+    if (!contactChartHost) return;
+    setContactLegend("gravity");
+    const items = [
+      { label: "Slim Smartphone", sub: "Train", before: 93.2, after: 18.2, medAfter: "2.41 mm", rotAfter: "21.2\u00b0", fc: "0.0573" },
+      { label: "Thick Action-Cam", sub: "Train", before: 100.0, after: 0.0, medAfter: "1.99 mm", rotAfter: "4.7\u00b0", fc: "0.1460" },
+      { label: "Soda Can", sub: "Unseen", before: 100.0, after: 0.0, medAfter: "4.46 mm", rotAfter: "2.8\u00b0", fc: "0.1372" },
+      { label: "Wide Mini-Tablet", sub: "Train", before: 22.7, after: 18.2, medAfter: "13.27 mm", rotAfter: "18.0\u00b0", fc: "0.0216" },
+      { label: "Compact Tool Box", sub: "Unseen", before: 90.9, after: 9.1, medAfter: "2.42 mm", rotAfter: "20.1\u00b0", fc: "0.1269" },
+      { label: "5-Obj Mean (440)", sub: "8.9\u00d7 \u2193", before: 81.4, after: 9.1, medAfter: "4.91 mm (494\u00d7)", rotAfter: "13.4\u00b0", fc: "0.0978" }
+    ];
+
+    const W = 1040, H = 292, padL = 56, padR = 24, padT = 32, padB = 56;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const maxY = 112;
+    const yOf = (v) => padT + plotH * (1 - v / maxY);
+    const baseY = yOf(0);
+
+    let body = "";
+    [0, 25, 50, 75, 100].forEach((t) => {
+      const y = yOf(t).toFixed(1);
+      body += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${t === 0 ? "var(--border-strong)" : "var(--border)"}" stroke-dasharray="${t === 0 ? "none" : "3 3"}" stroke-width="${t === 0 ? "1.4" : "1"}"/>`;
+      body += `<text x="${padL - 8}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--text-muted)" class="mono">${t}%</text>`;
+    });
+
+    const groupW = plotW / items.length;
+    const barW = 36;
+    const barGap = 10;
+
+    items.forEach((it, idx) => {
+      const gx = padL + idx * groupW;
+      const sx = gx + (groupW - (barW * 2 + barGap)) / 2;
+      const isSummary = idx === items.length - 1;
+      const isUnseen = it.sub === "Unseen";
+
+      if (isSummary) {
+        body += `<rect x="${(gx + 5).toFixed(1)}" y="${padT - 12}" width="${(groupW - 10).toFixed(1)}" height="${(baseY - padT + 60).toFixed(1)}" rx="8" fill="var(--emerald-soft)" stroke="rgba(5,150,105,0.28)" stroke-width="1"/>`;
+      }
+
+      const bH = Math.max(3, (it.before / maxY) * plotH);
+      const aH = it.after === 0 ? 4 : Math.max(4, (it.after / maxY) * plotH);
+      const bY = baseY - bH;
+      const aY = baseY - aH;
+
+      const tipInfo = `${it.label} (${it.sub}) | Drop Rate: ${it.before.toFixed(1)}% -> ${it.after.toFixed(1)}% | Median CoM@1s After: ${it.medAfter} | Rot Drift After: ${it.rotAfter} | Ferrari-Canny \u03b5(\u03bc=0.9): ${it.fc}`;
+
+      body += `
+        <rect class="chart-bar" x="${sx.toFixed(1)}" y="${bY.toFixed(1)}" width="${barW}" height="${bH.toFixed(1)}" rx="4" fill="#f43f5e">
+          <title>Before (Raw IK) \u00b7 ${tipInfo}</title>
+        </rect>
+        <text x="${(sx + barW / 2).toFixed(1)}" y="${(bY - 6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#f43f5e" class="mono">${it.before.toFixed(1)}%</text>
+
+        <rect class="chart-bar" x="${(sx + barW + barGap).toFixed(1)}" y="${aY.toFixed(1)}" width="${barW}" height="${aH.toFixed(1)}" rx="4" fill="#10b981">
+          <title>After (Stage-C Exact-SDF) \u00b7 ${tipInfo}</title>
+        </rect>
+        <text x="${(sx + barW + barGap + barW / 2).toFixed(1)}" y="${(aY - 6).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="800" fill="#10b981" class="mono">${it.after.toFixed(1)}%</text>
+
+        <text x="${(gx + groupW / 2).toFixed(1)}" y="${(baseY + 20).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="${isSummary ? "800" : "650"}" fill="var(--text)">${it.label}</text>
+        <text x="${(gx + groupW / 2).toFixed(1)}" y="${(baseY + 36).toFixed(1)}" text-anchor="middle" font-size="10.2" font-weight="700" fill="${isSummary ? "#10b981" : (isUnseen ? "var(--violet)" : "var(--text-muted)")}" class="mono">${it.sub}</text>
+      `;
+    });
+
+    contactChartHost.innerHTML = `<svg class="svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="SAPIEN 3.0.3 PhysX 440-rollout Free-Dynamics Gravity Drop Rate Before vs After across 5 counterfactual open-CAD objects">${body}</svg>`;
+  }
+
   renderContactOverviewChart();
 
   if (contactModeBar) {
@@ -611,12 +679,13 @@
       });
       if (btn.dataset.mode === "fingers") renderContactFingersChart();
       else if (btn.dataset.mode === "canonical") renderContactCanonicalChart();
+      else if (btn.dataset.mode === "gravity") renderContactGravityChart();
       else renderContactOverviewChart();
     });
   }
 
   /* ------------------------------------------------------------------------
-     7. Four Quantitative Benchmarks Tabs + Interactive Client-Side SVG Charts
+     7. Five Quantitative Benchmarks Tabs + Interactive Client-Side SVG Charts
      ------------------------------------------------------------------------ */
   const benchTabs = document.querySelectorAll(".bench-tab");
   const benchPanes = document.querySelectorAll(".bench-pane");
@@ -767,6 +836,107 @@
       `;
     });
     host.innerHTML = `<svg class="svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Experiment 4 SAM3 zero-shot hand segmentation diagnostic breakdown">${body}</svg>`;
+  })();
+
+  // Exp 5 Interactive Chart (Controlled 2x2 Causal Ablation across 5 groups x 4 headline metrics)
+  (function renderExp5FactorialChart() {
+    const host = document.getElementById("chart-exp5");
+    if (!host) return;
+
+    const groups = [
+      { key: "A", short: "A", name: "Group A: Coarse OBB + Raw IK", color: "#f43f5e", mae: "7.06 mm" },
+      { key: "B", short: "B", name: "Group B: Watertight Mesh + Raw IK", color: "#f59e0b", mae: "11.30 mm" },
+      { key: "C", short: "C", name: "Group C: Coarse OBB + Stage-C SDF", color: "#0ea5e9", mae: "1.54 mm" },
+      { key: "D", short: "D*", name: "Group D (Ours): Watertight Mesh + Stage-C SDF", color: "#10b981", mae: "0.56 mm", ours: true },
+      { key: "D1", short: "D-1", name: "Control D-Single: Mesh + Stage-C (1 Obj, No CF-CAD)", color: "#8b5cf6", mae: "0.51 mm" }
+    ];
+
+    const panels = [
+      {
+        title: "3D Contact AUPRC (\u2191)",
+        subtitle: "2.99\u00d7 vs A \u00b7 +20.6% vs D-1",
+        maxY: 0.60,
+        ticks: [0.0, 0.2, 0.4, 0.6],
+        values: [0.1659, 0.2329, 0.2430, 0.4964, 0.4116],
+        fmt: (v) => (v + 1e-9).toFixed(3),
+        unit: ""
+      },
+      {
+        title: "3D Contact F1@0.5 (\u2191)",
+        subtitle: "+0.3083 interaction synergy",
+        maxY: 0.60,
+        ticks: [0.0, 0.2, 0.4, 0.6],
+        values: [0.2895, 0.1910, 0.2811, 0.4909, 0.4513],
+        fmt: (v) => (v + 1e-9).toFixed(3),
+        unit: ""
+      },
+      {
+        title: "2D Contact IoU (\u2191)",
+        subtitle: "2.85\u00d7 vs Mesh+Raw IK",
+        maxY: 0.42,
+        ticks: [0.0, 0.14, 0.28, 0.42],
+        values: [0.1891, 0.1135, 0.1971, 0.3234, 0.2627],
+        fmt: (v) => (v + 1e-9).toFixed(3),
+        unit: ""
+      },
+      {
+        title: "FCR-Pen Penetration FP (% \u2193)",
+        subtitle: "\u221291.1 pp vs Coarse OBB",
+        maxY: 118,
+        ticks: [0, 50, 100],
+        values: [100.0, 28.88, 100.0, 8.86, 9.45],
+        fmt: (v) => (v >= 99.9 ? "100%" : (v < 10 ? `${v.toFixed(2)}%` : `${v.toFixed(1)}%`)),
+        unit: "%"
+      }
+    ];
+
+    const W = 1040;
+    const H = 290;
+    const gapX = 16;
+    const panelW = (W - gapX * 3) / 4;
+    const padT = 56;
+    const padB = 44;
+    const padL = 14;
+    const padR = 14;
+    const plotH = H - padT - padB;
+    const plotW = panelW - padL - padR;
+
+    let svgBody = "";
+    panels.forEach((p, pi) => {
+      const ox = pi * (panelW + gapX);
+      const baseY = padT + plotH;
+
+      svgBody += `<rect x="${ox.toFixed(1)}" y="4" width="${panelW.toFixed(1)}" height="${H - 8}" rx="10" fill="var(--bg-elev)" stroke="var(--border)" stroke-width="1"/>`;
+      svgBody += `<text x="${(ox + panelW / 2).toFixed(1)}" y="24" text-anchor="middle" font-size="12" font-weight="750" fill="var(--text)">${p.title}</text>`;
+      svgBody += `<text x="${(ox + panelW / 2).toFixed(1)}" y="40" text-anchor="middle" font-size="10.2" font-weight="600" fill="var(--text-muted)">${p.subtitle}</text>`;
+
+      p.ticks.forEach((t) => {
+        const ty = (baseY - (t / p.maxY) * plotH).toFixed(1);
+        svgBody += `<line x1="${(ox + padL).toFixed(1)}" y1="${ty}" x2="${(ox + panelW - padR).toFixed(1)}" y2="${ty}" stroke="${t === 0 ? "var(--border-strong)" : "var(--border)"}" stroke-dasharray="${t === 0 ? "none" : "3 3"}" stroke-width="${t === 0 ? "1.3" : "1"}"/>`;
+      });
+
+      const slotW = plotW / groups.length;
+      const barW = Math.min(30, slotW - 10);
+
+      groups.forEach((g, gi) => {
+        const val = p.values[gi];
+        const bx = ox + padL + gi * slotW + (slotW - barW) / 2;
+        const bh = Math.max(4, (val / p.maxY) * (plotH - 12));
+        const by = baseY - bh;
+        const valText = p.fmt(val);
+        const cx = (bx + barW / 2).toFixed(1);
+
+        svgBody += `
+          <rect class="chart-bar" x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${g.color}" ${g.ours ? 'stroke="var(--text)" stroke-width="1.3"' : ""}>
+            <title>${p.title} | ${g.name}: ${valText} (Tip Gap MAE: ${g.mae})</title>
+          </rect>
+          <text x="${cx}" y="${(by - 5).toFixed(1)}" text-anchor="middle" font-size="9.8" font-weight="${g.ours ? "800" : "700"}" fill="${g.ours ? "#10b981" : "var(--text-secondary)"}" class="mono">${valText}</text>
+          <text x="${cx}" y="${(baseY + 18).toFixed(1)}" text-anchor="middle" font-size="10.8" font-weight="${g.ours ? "800" : "650"}" fill="${g.ours ? "#10b981" : "var(--text-secondary)"}">${g.short}</text>
+        `;
+      });
+    });
+
+    host.innerHTML = `<svg class="svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Experiment 5 controlled 2x2 causal ablation comparing Groups A, B, C, D (Ours), and D-Single across 3D AUPRC, 3D F1, 2D IoU, and FCR-Pen">${svgBody}</svg>`;
   })();
 
   /* ------------------------------------------------------------------------
