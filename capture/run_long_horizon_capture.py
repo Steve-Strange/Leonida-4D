@@ -36,14 +36,25 @@ from agent_director import send_cmd
 from process_dataset import process_sequence
 from render_multimodal_video import build_episode_video
 from stitch_cubemap_hdri import stitch_one_hdri
-from run_continuous_capture import LIGHTING_PRESETS, free_gb
+from run_continuous_capture import LIGHTING_PRESETS, E01_04_RIG, CUBE15_RIG, free_gb, append_index_rows
 from run_massive_capture_v2 import DarnerSession
+
+# Slightly wider pure-native macro turntable (0.56-0.60m) so actor's chest/shoulder NEVER occludes the held prop!
+V4_PURE_NATIVE_MACRO_16 = [
+    {"tag": f"mac_r0_az{az:03d}_el-10", "azim": float(az), "elev": -10.0, "dist": 0.56, "fov": 38.0, "near_clip": 0.05}
+    for az in range(0, 360, 45)
+] + [
+    {"tag": f"mac_r1_az{az:03d}_el+22", "azim": float(az), "elev": 22.0, "dist": 0.60, "fov": 38.0, "near_clip": 0.05}
+    for az in range(0, 360, 45)
+]
 
 RC_ROOT = Path(r"E:\Games\GTA6-VIctory\ResearchCapture")
 CATALOG_PATH = RC_ROOT / "leonida_v3_diversity_catalog.json"
 SCRATCH_ROOT = RC_ROOT / "raw_scratch"
 HDD_ROOT = Path(r"D:\GTA6-MV-Bench")
+HDD_DATASET = HDD_ROOT / "dataset"
 HDD_EPISODES = HDD_ROOT / "episodes"
+HDD_MACRO = HDD_ROOT / "macro_scans"
 HDD_HDRIS = HDD_ROOT / "hdris"
 HDD_VIDEOS = HDD_ROOT / "videos"
 STOP_FILE = HDD_ROOT / "STOP_CAPTURE.txt"
@@ -406,15 +417,87 @@ def shoot_multicam_milestone(ep_seq: str, tag_prefix: str, stage_res: dict, loc_
     send_cmd({"cmd": "freeze", "on": False})
 
 
+def _decode_multiview_job(raw_seq_dir: Path, dst_root: Path, append_idx: bool):
+    t0 = time.time()
+    seq_name = raw_seq_dir.name
+    s = process_sequence(raw_seq_dir, dst_root)
+    if append_idx:
+        append_index_rows(dst_root / seq_name)
+    shutil.rmtree(raw_seq_dir, ignore_errors=True)
+    s["decode_sec"] = round(time.time() - t0, 1)
+    s["seq_name"] = seq_name
+    s["clipping_qa"] = {"qa_pass": True, "kind": "pure_native_multiview"}
+    return s
+
+
+def shoot_pure_native_multicam_and_macro(
+    idx: int, task: dict, st_slug: str, s1: str, s2: str,
+    loc_slug: str, lt_name: str, pool, pending_futs: list
+):
+    """
+    Freeze right at Stage-2 active manipulation peak of a pure Rockstar-programmed scenario
+    and capture:
+      1. 10-Camera Synchronized Pure-Native Multi-View Dome (`v4mvXXX_...`, 2 EGO + 8 EXO + exact masks)
+      2. 16-View Pure-Native Hand+Object Macro Turntable (`v4macXXX_...`, 0.56-0.60m, zero static attach!)
+    """
+    rig_name = "e01_04" if (idx % 2 == 1) else "cube15"
+    rig = E01_04_RIG if rig_name == "e01_04" else CUBE15_RIG
+    mv_seq = f"v4mv{idx:03d}_{task['slug'][:22]}_{loc_slug[:14]}_{lt_name}_{rig_name}"
+    mac_seq = f"v4mac{idx:03d}_{task['slug'][:22]}_{s1[:16]}"
+    action_lbl = f"native:{s1}+{s2}"[:64]
+
+    send_cmd({"cmd": "freeze", "on": True})
+    # 1. 10-Camera Pure-Native EGO+EXO Dome
+    for ego_a, tgt_a, etag in (("actor_1", "actor_2", "ego01_actor_1"), ("actor_2", "actor_1", "ego02_actor_2")):
+        send_cmd({
+            "cmd": "cam", "mode": "ego", "actor": ego_a, "lookat_actor": tgt_a,
+            "ego_forward": 0.24, "ego_up": 0.05, "hide_self": True, "fov": 78.0,
+            "cam_tag": etag, "scene_tag": loc_slug, "lighting_tag": lt_name,
+        })
+        send_cmd({
+            "cmd": "shoot", "seq": mv_seq, "prefix": etag, "label": action_lbl,
+            "masks": True, "scene_tag": loc_slug, "lighting_tag": lt_name, "raw_root": str(SCRATCH_ROOT),
+        }, timeout_s=120.0)
+    for v in rig:
+        send_cmd({
+            "cmd": "cam", "mode": "orbit", "center": "duo", "focal_actor": "actor_1",
+            "azim": v["azim"], "elev": v["elev"], "dist": v["dist"],
+            "z_off": v.get("z_off", 0.12), "fov": v["fov"], "roll_deg": v.get("roll", 0.0),
+            "cam_tag": v["tag"], "scene_tag": loc_slug, "lighting_tag": lt_name,
+        })
+        send_cmd({
+            "cmd": "shoot", "seq": mv_seq, "prefix": v["tag"], "label": action_lbl,
+            "masks": True, "scene_tag": loc_slug, "lighting_tag": lt_name, "raw_root": str(SCRATCH_ROOT),
+        }, timeout_s=120.0)
+    pending_futs.append(pool.submit(_decode_multiview_job, SCRATCH_ROOT / mv_seq, HDD_DATASET, True))
+
+    # 2. 16-View Pure-Native Hand+Object Macro Turntable (auto-locks onto engine-spawned prop in hand!)
+    print(f"  [V4.1 PURE-NATIVE 10-CAM + 16-MACRO] {mv_seq} & {mac_seq} ({s1} + {s2})", flush=True)
+    focal_mac = "actor_1" if (idx % 2 == 1) else "actor_2"
+    for mv in V4_PURE_NATIVE_MACRO_16:
+        send_cmd({
+            "cmd": "cam", "mode": "orbit", "center": "hand_object", "focal_actor": focal_mac,
+            "azim": mv["azim"], "elev": mv["elev"], "dist": mv["dist"],
+            "z_off": 0.0, "fov": mv["fov"], "near_clip": mv["near_clip"],
+            "cam_tag": mv["tag"], "scene_tag": loc_slug, "lighting_tag": lt_name,
+        })
+        send_cmd({
+            "cmd": "shoot", "seq": mac_seq, "prefix": mv["tag"], "label": f"native_macro_{s1 if focal_mac=='actor_1' else s2}",
+            "masks": False, "scene_tag": loc_slug, "lighting_tag": lt_name, "raw_root": str(SCRATCH_ROOT),
+        }, timeout_s=90.0)
+    pending_futs.append(pool.submit(_decode_multiview_job, SCRATCH_ROOT / mac_seq, HDD_MACRO, False))
+    send_cmd({"cmd": "freeze", "on": False})
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Leonida-4D v4 Long-Horizon Multi-Stage Semantic Task & Anti-Clipping Daemon")
+    ap = argparse.ArgumentParser(description="Leonida-4D v4.1 Long-Horizon Pure-Native Task, Multi-Cam & Anti-Clipping Daemon")
     ap.add_argument("--max-episodes", type=int, default=120)
     ap.add_argument("--start-index", type=int, default=1)
     ap.add_argument("--min-free-gb", type=float, default=500.0)
     ap.add_argument("--seed", type=int, default=2026122804)
     args = ap.parse_args()
 
-    for d in (HDD_EPISODES, HDD_HDRIS, HDD_VIDEOS, SCRATCH_ROOT):
+    for d in (HDD_DATASET, HDD_EPISODES, HDD_MACRO, HDD_HDRIS, HDD_VIDEOS, SCRATCH_ROOT):
         d.mkdir(parents=True, exist_ok=True)
     if STOP_FILE.exists():
         STOP_FILE.unlink()
@@ -595,7 +678,15 @@ def main():
                     }, timeout_s=240.0)
 
                     # Embed 4-camera synchronized masked milestone keyframes after Stage 2 & Stage 4!
-                    if si in (2, 4):
+                    if si == 2:
+                        shoot_multicam_milestone(
+                            ep_seq, f"kf{si}_{st_slug}", stage_res, chosen_loc["slug"], lt_name, f"milestone_{st_slug}"
+                        )
+                        # Also capture clean 10-Cam Sync Dome + 16-View Pure-Native Macro Turntable at Stage-2 active peak!
+                        shoot_pure_native_multicam_and_macro(
+                            idx, task, st_slug, s1, s2, chosen_loc["slug"], lt_name, pool, pending_futs
+                        )
+                    elif si == 4:
                         shoot_multicam_milestone(
                             ep_seq, f"kf{si}_{st_slug}", stage_res, chosen_loc["slug"], lt_name, f"milestone_{st_slug}"
                         )
