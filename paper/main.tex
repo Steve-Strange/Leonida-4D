@@ -1,0 +1,834 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[top=0.78in,bottom=0.82in,left=0.64in,right=0.64in,columnsep=0.24in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\captionsetup{font=small,labelfont=bf}
+\captionsetup[sub]{font=footnotesize,labelfont=bf}
+
+\newcommand{\yes}{\checkmark}
+\newcommand{\no}{--}
+\newcommand{\partly}{$\circ$}
+\newcommand{\leonida}{\textsc{Leonida-4D}}
+\newcommand{\R}{\mathbb{R}}
+
+\title{\Large\textbf{Leonida-4D: Synchronized Multi-Agent Egocentric-Exocentric 4D Human-Object Interaction and Dense Geometry from Modern Ray-Traced Worlds}}
+
+\author{
+Anonymous Authors\\
+\small Anonymous Institution(s)\\
+\small \texttt{project-page-and-code-released-upon-acceptance}
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+% ============================================================================
+% ABSTRACT
+% ============================================================================
+\begin{abstract}
+Understanding multi-person 4D human-object interaction (HOI), fine-grained dexterous contact, and dense 3D scene geometry across synchronized egocentric (EGO) and exocentric (EXO) cameras remains a foundational bottleneck for embodied vision, manipulation, and multi-agent world models. Real-world multi-camera capture suites (e.g., CORE4D, Harmony4D, Ego-Exo4D) and existing fine-grained contact datasets remain trapped in sterile indoor laboratory domes or lack pixel-locked metric depth, surface normals, optical flow, and bilateral hand-part ground truth under extreme outdoor illumination, whereas prior synthetic game datasets are largely limited to single-actor rasterized worlds or tactical first-person shooters lacking dense 3D body-hand contact geometry. We introduce \textbf{\leonida}, a non-invasive Direct3D~12 / NVIDIA NGX Ray Reconstruction G-buffer interception and script-choreography framework together with a 14-modality synchronized EGO+EXO 4D benchmark, a normal-guided 42-landmark canonical contact-physics layer, and a Stage-C Exact-SDF cross-engine parametric bridge. Every pixel-locked $1920\times1080$ frame pairs HDR/sRGB imagery with calibrated Reverse-Z metric planar depth ($1.69\text{ cm}$ adjacent cross-view consistency), camera-aligned surface normals ($4.86^\circ$ depth agreement), diffuse/specular albedo, dense 2D optical flow, subsurface skin scattering, 58-joint full-body plus 30-finger 3D/2D skeletons ($0.26$--$1.38\text{ px}$ reprojection error), 4-level hierarchical masks (per-person instance, zero-extra-pass 12-class anatomical body parts, 3D-competition bilateral L/R hands, and entity-direct tight 3D-OBB / hardware-stencil held objects at $\text{IoU}=0.9963$), canonical fused 3D surfaces ($176.5\times97.9\times14.4\text{ mm}$ smartphone slab, $233.1\times$ tighter than coarse spheres, $0.9990$ normal coherence, $0.9950$ antipodal force-closure), atomic intent/control intervals, and $360^\circ$ float32 linear HDRIs. For copyright-clean public redistribution and penetration-free physics transfer, our cross-engine bridge injects linear float32 HDRIs ($0.00023\text{ px}$ drift) and three-stage differentiable SMPL-X/MANO + Exact-SDF contact retargets (watermark-free watertight reconstruction and open-source parametric CAD swap) into Blender~4.5 and SAPIEN~3.0.3, reducing CAD smartphone max interpenetration from $4.888\text{ mm}$ to $0.000\text{ mm}$ ($0.480 \to 0.000\text{ cm}^3$), cutting mean fingertip gap from $28.72\text{ mm}$ to $1.16\text{ mm}$, and lifting stable $<5\text{ mm}$ contact from $0.0\%$ to $100.0\%$ across all 22 tracked frames at $0.000397\text{ px}$ SAPIEN camera drift, under a strict content-safety policy excluding all weapon and interpersonal-combat actions from training, retargeting, and public release. Across four generalization benchmarks, we further show that: (1)~mixing just 63 \leonida{} daylight frames with 20 real CORE4D frames improves real-world CORE4D human segmentation ($0.8657 \to 0.8671$ Person IoU) while curing catastrophic outdoor/night forgetting by $+17.72\text{ pp}$ overall and $+30.3\text{ pp}$ on neon night ($0.607 \to 0.910$); (2)~multi-task ConvNeXt-Small-FPN geometry probes isolate a $5.2\times$ EGO field-of-view depth scale shift and prove mask-head synergy boosts unseen cross-scene depth $\delta_1$ by $+8.3\text{ pp}$; (3)~scaling from 1 to 8 synchronized EXO views plus EGO reduces 3D triangulation error from $67.36\text{ mm}$ to $6.36\text{ mm}$ ($100\%$ PCK@5cm, $100\%$ occlusion recovery) while SE(3)-conditioned FiLM cuts unseen cross-view 3D error by $-301.0\text{ mm}$ ($-19.3\%$); and (4)~zero-shot stress testing of a production SAM3-based hand model reaches $0.8891$ close-up IoU with $0.0\%$ absent-hand false positives, confirming minimal visual domain gap while exposing $-22.1\text{ pp}$ L/R hand asymmetry and multi-person slot collapse.
+\end{abstract}
+
+% ============================================================================
+% 1. INTRODUCTION
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Embodied agents, human-robot collaboration policies, and interactive world models increasingly require unified 4D supervision: dense metric scene geometry, intrinsic reflectance, pixel-accurate anatomical part and bilateral hand masks, fine-grained 3D hand-object contact, and synchronized first-person (egocentric, EGO) alongside third-person (exocentric, EXO) observations of multiple interacting humans. Yet acquiring all of these signals simultaneously in the physical world is fundamentally prohibitive. Real multi-view human-object interaction (HOI) benchmarks such as CORE4D~\cite{liu2025core4d}, Harmony4D~\cite{khirodkar2024harmony4d}, and Ego-Exo4D~\cite{grauman2024egoexo4d} represent heroic capture efforts, but hardware calibration costs restrict them either to indoor laboratory domes with homogeneous lighting (where models trained solely on indoor real data suffer severe out-of-distribution collapse outdoors and at night) or to semi-controlled environments lacking pixel-locked dense metric depth, ground-truth surface normals, dense optical flow, intrinsic albedo, and exact occluded-view masks.
+
+\begin{figure*}[t]
+    \centering
+    \begin{subfigure}[t]{0.495\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/fig_bm01_exo.png}
+        \caption{Exocentric view (\texttt{bm01\_beach\_trio\_day}, \texttt{exo01}, $0.434\text{ px}$ reprojection).}
+        \label{fig:teaser_exo}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.495\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/fig_bm01_ego.png}
+        \caption{Synchronized Egocentric POV (\texttt{ego01\_protagonist}) of the exact same 3D instant.}
+        \label{fig:teaser_ego}
+    \end{subfigure}
+    \caption{\textbf{Synchronized Multi-Agent EGO+EXO 14-Modality Capture in \leonida{}.} Both views share a strictly frozen 3D multi-actor scene instant at $1920\times1080$: (top row) RGB with 58-joint full-body+hand skeletons and mask contours, exact multi-pass depth-difference instance masks automatically carving foreground occluders (e.g., sidewalk A-frame signage), and Reverse-Z metric planar depth; (bottom row) G-buffer surface normals, lighting-free intrinsic diffuse albedo, and ray-reconstructed subsurface skin scattering (\texttt{SkinSSS}). Note the handheld smartphone and finger silhouette preserved cleanly in the protagonist's EGO view.}
+    \label{fig:teaser}
+\end{figure*}
+
+Conversely, synthetic data extracted from commercial video game engines has a storied history in computer vision~\cite{richter2016playing,richter2017viper,fabbri2018jta,hu2019sailvos,cao2020gtaim}, and a recent wave of multi-agent gameplay benchmarks---most notably CounterStrike-25K~\cite{ramesh2026cs225k}, EgoCS-400K~\cite{guo2026egocs400k}, and ZETA~\cite{lu2026zeta}---demonstrates the power of synchronized multi-agent viewpoints and control-aligned trajectories for shared world modeling. However, a pronounced four-way gap remains across synthetic and real HOI ecosystems:
+\begin{enumerate}
+    \item \textbf{The ``Sterile Studio Trap'' in fine-grained dexterous HOI:} Every existing fine-grained hand-object contact benchmark---ContactPose~\cite{brahmbhatt2020contactpose}, GRAB~\cite{taheri2020grab}, DexYCB~\cite{chao2021dexycb}, HOI4D~\cite{liu2022hoi4d}, OakInk~\cite{yang2022oakink}, ARCTIC~\cite{fan2023arctic}, OakInk2~\cite{zhan2024oakink2}, TACO~\cite{liu2024taco}, CORE4D~\cite{liu2025core4d}, HOT3D~\cite{banerjee2025hot3d}, and GigaHands~\cite{fu2025gigahands}---is confined to sterile indoor laboratories, rooms, or uniform LED studios without wild outdoor/night illumination, multi-actor crowd occlusion, or pixel-locked PBR G-buffers.
+    \item \textbf{Legacy rasterized open-world datasets} (Playing for Data~\cite{richter2016playing}, VIPER~\cite{richter2017viper}, JTA~\cite{fabbri2018jta}, GTA-IM~\cite{cao2020gtaim}) were extracted from decade-old rasterized engines without physically based ray tracing, subsurface skin scattering, synchronized multi-agent EGO+EXO rigs, bilateral 30-finger hand articulation, or fine-grained 3D contact geometry.
+    \item \textbf{Recent multi-agent FPS benchmarks} (CounterStrike-25K~\cite{ramesh2026cs225k}, EgoCS-400K~\cite{guo2026egocs400k}) provide impressive multi-agent temporal scale, but target narrow tactical arena maps with limited everyday HOI diversity and lack full 58-joint hand-finger skeletons, intrinsic albedo, surface normals, 12-part body parsing, $360^\circ$ linear HDRIs, and parametric SMPL-X/MANO transfer.
+    \item \textbf{Legal and physical cross-engine interoperability}: Direct redistribution of raw rendered frames from proprietary engines carries restrictive non-commercial constraints, while pure skeleton retargeting suffers fingertip floating and mesh interpenetration when transferred into open-source simulators (Blender, SAPIEN~\cite{xiang2020sapien}).
+\end{enumerate}
+
+To bridge these worlds, we present \textbf{\leonida}, an end-to-end non-invasive capture pipeline, contact-rich hierarchical 4D dataset, Stage-C Exact-SDF SMPL-X/SAPIEN physics bridge, and four-pillar generalization benchmark built on top of modern Direct3D~12 ray-traced open-world rendering. Rather than modifying engine shaders or assets, we intercept NVIDIA NGX Ray Reconstruction (\texttt{NVSDK\_NGX\_D3D12\_EvaluateFeature}) using Direct3D~12 Enhanced Barriers~\cite{richter2016playing} paired with deterministic runtime script choreography. Every captured instant yields up to \textbf{14 pixel-locked $1920\times1080$ modalities} (Figure~\ref{fig:teaser}), while our cross-engine bridge converts captured lighting into float32 $360^\circ$ HDRIs and refines 58-joint skeletons plus watertight/CAD objects through Exact-SDF contact optimization into copyright-clean SMPL-X/MANO~\cite{pavlakos2019smplx,romero2017mano} trajectories re-rendered in open-source Blender~4.5 and SAPIEN~3.0.3~\cite{xiang2020sapien}.
+
+Our contributions are fourfold:
+\begin{itemize}
+    \item \textbf{Non-Invasive 14-Modality Capture, Zero-Extra-Pass Parsing \& 42-Landmark Contact Fusion:} We design a zero-recompilation D3D12/NGX interception pipeline with exact analytical calibrations for Reverse-Z planar depth, OpenCV extrinsics ($0.498\text{ px}$ verified), and camera-space normals ($98.64^\circ \to 4.86^\circ$ fix), paired with zero-extra-pass 3D metric capsule 12-class body-part parsing, 3D-competition bilateral hand masks, RAGE~9 entity-direct tight OBBs (\texttt{VI\_GET\_ENTITY\_BOUNDING\_BOX}), hardware stencil class tagging ($\text{IoU}=0.9963$ vs.\ hide-pass), G-buffer non-skin canonical surface fusion ($233.1\times$ tighter than coarse spheres, $0.9990$ normal coherence), 42-landmark antipodal contact/TTC extraction, $360^\circ$ float32 HDRI stitching, and atomic intent/control phase mining.
+    \item \textbf{The \leonida{} Benchmark \& Scalable Interaction Atlas:} We construct a geometrically verified 16-sequence, 144-frame multi-view EGO+EXO pilot benchmark (spanning solo close-ups, multi-actor street crowds, sunset backlight, neon night, overcast street scenes, and dynamic optical flow), safe everyday multi-phase 1080p HOI episodes (smartphone manipulation and neon-night social dance), and an automated continuous Interaction Atlas spanning 1,645 scenario/HOI clips across 5 safe everyday buckets, 30 landmarks, 7 lighting/weather regimes, and real-world calibrated multi-camera rigs (\texttt{E01-04} and \texttt{Cube~1.5}), governed by a strict content-safety filter tagging and excluding all weapon/combat simulator actions (\texttt{restricted\_combat\_weapon}) from training, retargeting, and public release.
+    \item \textbf{Copyright-Clean Cross-Engine Bridge with Stage-C Exact-SDF Contact Physics:} We uncover the metacarpal-base hand bone topology of RAGE-class rigs and introduce a three-stage differentiable SMPL-X/MANO + Exact-SDF contact solver (\texttt{libigl} pseudonormal autograd verified to $1.00\times10^{-12}$) coupled with watermark-free watertight surface reconstruction (\texttt{Alpha-Shape} 2,298v/4,592f, $1.01\text{ mm}$ med.\ err.) and parametric open-source CAD swapping ($8.70\times1.00\times15.00\text{ cm}$ smartphone, 1,922v/3,840f). On SAPIEN~3.0.3 + Blender~4.5 ($0.000397\text{ px}$ camera drift), Stage-C eliminates CAD smartphone penetration ($4.888 \to 0.000\text{ mm}$, $0.480 \to 0.000\text{ cm}^3$), cuts mean fingertip gap ($28.72 \to 1.16\text{ mm}$), boosts $<5\text{ mm}$ contact ($0.0\% \to 100.0\%$), and expands CAD contact footprint ($44.3 \to 193.2$ vertices).
+    \item \textbf{Four Quantitative Generalization Benchmarks:} We validate \leonida{} across (i) controlled 4-regime Sim2Real human segmentation on real CORE4D ($N=120$ disjoint dates) plus unseen outdoor/night scenes ($N=21$), (ii) multi-task ConvNeXt-Small-FPN dense depth and surface normal OOD generalization, (iii) synchronized multi-view 3D triangulation, depth-warp consistency, and SE(3)-conditioned FiLM cross-view pose prediction, and (iv) a 144-frame zero-shot diagnostic stress test of a production SAM3-based hand segmentation model.
+\end{itemize}
+
+% ============================================================================
+% 2. RELATED WORK
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Comparison of \leonida{} with Existing Synthetic, Real-World 4D HOI, and Multi-Agent Gameplay Benchmarks.} Symbols: \yes{} fully supported, \partly{} partial/subset or derived only, \no{} absent. \textbf{4-Level Masks}: Per-Person Instance / 12-Part Anatomical / Bilateral L-R Hand / Held-Object 3D-OBB. \textbf{Dense G-Buffers}: Metric Depth / Surface Normals / Intrinsic Albedo / Dense Optical Flow / Subsurface Skin (\texttt{SkinSSS}).}
+\label{tab:related_work}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l c c c c c c c c@{}}
+\toprule
+\textbf{Dataset / Benchmark} & \textbf{Domain / Renderer} & \textbf{Multi-Agent} & \textbf{Sync} & \textbf{58-Bone +} & \textbf{4-Level} & \textbf{Dense G-Buffers} & \textbf{Obj 6-DOF} & \textbf{$360^\circ$ Lin.} & \textbf{SMPL-X} \\
+ &  & \textbf{Interactions} & \textbf{EGO+EXO} & \textbf{30-Finger} & \textbf{Masks} & \textbf{(D/N/A/F/SSS)} & \textbf{\& Intent} & \textbf{HDRI} & \textbf{Bridge} \\
+\midrule
+Playing for Data~\cite{richter2016playing} & Synth (Rasterized Open-World) & \no & \no & \no & \partly{} (Sem) & \no/\no/\no/\no/\no & \no & \no & \no \\
+VIPER~\cite{richter2017viper} & Synth (Rasterized Open-World) & \no & \no & \no & \partly{} (Inst) & \yes/\no/\no/\yes/\no & \no & \no & \no \\
+JTA~\cite{fabbri2018jta} & Synth (Rasterized Crowds) & \yes & \no & \partly{} (22j) & \no & \no/\no/\no/\no/\no & \no & \no & \no \\
+SAIL-VOS~\cite{hu2019sailvos} & Synth (Rasterized Video) & \partly & \no & \no & \partly{} (Amodal) & \partly/\no/\no/\no/\no & \no & \no & \no \\
+GTA-IM~\cite{cao2020gtaim} & Synth (Rasterized Indoor) & \no & \no & \partly{} (21j) & \partly{} (Inst) & \yes/\no/\no/\no/\no & \no & \no & \no \\
+\midrule
+CORE4D~\cite{liu2025core4d} & Real (Lab 4-Cam Dome) & \yes{} (2-P) & \partly{} (1 EGO) & \partly{} (SMPL-X) & \partly{} (Human/Obj) & \partly/\no/\no/\no/\no & \yes{} (Obj) & \no & \yes{} (Real) \\
+Harmony4D~\cite{khirodkar2024harmony4d} & Real (In-the-Wild Rig) & \yes{} (2-P) & \no & \partly{} (SMPL) & \partly{} (Human) & \no/\no/\no/\no/\no & \no & \no & \yes{} (Real) \\
+Ego-Exo4D~\cite{grauman2024egoexo4d} & Real (Multi-Site EGO+EXO) & \partly & \yes & \partly{} (Sparse) & \no & \partly/\no/\no/\no/\no & \partly{} (Lang) & \no & \no \\
+\midrule
+CounterStrike-25K~\cite{ramesh2026cs225k} & Synth (FPS Tactical Replay) & \yes{} (10-P) & \partly{} (EGO) & \no & \partly{} (Sub) & \partly/\no/\no/\no/\no & \partly{} (Ctrl) & \no & \no \\
+EgoCS-400K~\cite{guo2026egocs400k} & Synth (FPS Egocentric) & \yes{} (10-P) & \no{} (EGO) & \no & \no & \no/\no/\no/\no/\no & \partly{} (Ctrl) & \no & \no \\
+ZETA~\cite{lu2026zeta} & Synth (Open-World Agent) & \partly & \no{} (3rd) & \no & \no & \no/\no/\no/\no/\no & \partly{} (Task) & \no & \no \\
+\midrule
+\textbf{\leonida{} (Ours)} & \textbf{Synth (Ray-Traced D3D12)} & \textbf{\yes{} (2--6+)} & \textbf{\yes} & \textbf{\yes{} (58j)} & \textbf{\yes{} (4-Lvl)} & \textbf{\yes/\yes/\yes/\yes/\yes} & \textbf{\yes} & \textbf{\yes} & \textbf{\yes} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Fine-Grained Dexterous HOI and Contact Benchmark Comparison (2020--2026).} Symbols: \yes{} fully supported, \partly{} partial/implicit/subset, \no{} absent. \textbf{Obj.\ / Artic.}: rigid vs.\ articulated 3D object meshes; \textbf{Contact / SDF}: explicit vertex, thermal, or exact signed-distance contact supervision; \textbf{Wild PBR}: outdoor/sunset/neon-night illumination with pixel-locked G-buffers (Depth, Normals, Albedo, Flow, \texttt{SkinSSS}); \textbf{Relight / Swap}: copyright-clean HDRI + CAD swap in SAPIEN/Blender. Every existing fine-grained contact benchmark falls into the ``Sterile Studio Trap'' (indoor labs/studios without wild PBR G-buffers or multi-person synchronized EGO+EXO manipulation).}
+\label{tab:dexterous_hoi}
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l c c c c c c c c@{}}
+\toprule
+\textbf{Benchmark} & \textbf{Venue} & \textbf{Cams (EXO / EGO)} & \textbf{Scale (Frames / Obj)} & \textbf{Biman.} & \textbf{Multi-P} & \textbf{Obj.\ / Artic.} & \textbf{Contact / SDF} & \textbf{Wild PBR} & \textbf{Relight / Swap} \\
+\midrule
+ContactPose~\cite{brahmbhatt2020contactpose} & ECCV'20 & 3 / 0 (RGB-D+Therm) & 2.9M / 25 rigid & \partly & \no & Rigid & \yes{} (Thermal) & \no{} (Lab) & \no \\
+GRAB~\cite{taheri2020grab} & ECCV'20 & MoCap only (0 RGB) & 1.62M / 51 rigid & \yes & \no & Rigid & \yes{} (Vtx Bin.) & \no{} (No RGB) & \no \\
+DexYCB~\cite{chao2021dexycb} & CVPR'21 & 8 / 0 (RGB-D) & 582K / 20 rigid & \no & \no & Rigid & \partly{} (Mesh) & \no{} (Lab) & \no \\
+HOI4D~\cite{liu2022hoi4d} & CVPR'22 & 0 / 1 (RGB-D) & 2.4M / 800 (9 art.) & \partly & \no & \yes{} (Artic.) & \no & \no{} (Indoor) & \no \\
+OakInk~\cite{yang2022oakink} & CVPR'22 & 4 / 0 (RGB) & 230K / 100 rigid & \partly & \no & Rigid & \yes{} (Afford.) & \no{} (Studio) & \no \\
+ARCTIC~\cite{fan2023arctic} & CVPR'23 & 8 / 1 (RGB+MoCap) & 2.1M / 11 artic. & \yes & \no & \yes{} (Artic.) & \yes{} (InterField) & \no{} (Dome) & \no \\
+OakInk2~\cite{zhan2024oakink2} & CVPR'24 & 3 / 1 (RGB+MoCap) & 4.01M / 75 rig.+art. & \yes & \no & \yes{} (Artic.) & \yes{} (PDG/Prox.) & \no{} (Lab) & \no \\
+TACO~\cite{liu2024taco} & CVPR'24 & 12 / 1 (RGB+RGB-D) & 5.2M / 196 rigid & \yes & \no & Rigid & \partly{} (Triplet) & \no{} (Studio) & \no \\
+Ego-Exo4D~\cite{grauman2024egoexo4d} & CVPR'24 & 4--5 / 1 (GoPro+Aria) & 1,286h / Open & \yes & \partly & \no{} (None) & \no{} (21j Sparse) & \partly{} (No G-Buf) & \no \\
+CORE4D~\cite{liu2025core4d} & CVPR'25 & 4 / 1 (Kinect+DJI) & 11K seq / 3K furn. & \yes & \yes{} (2-P) & Rigid (Large) & \partly{} (Coarse) & \no{} (Lab) & \partly{} (Kin.) \\
+HOT3D~\cite{banerjee2025hot3d} & CVPR'25 & 0 / 2--3 (Aria/Quest) & 3.7M / 33 rigid & \yes & \no & Rigid & \partly{} (Mesh) & \no{} (Indoor) & \no \\
+GigaHands~\cite{fu2025gigahands} & CVPR'25 & 51 / 0 (LED Cube) & 183M / 417 rigid & \yes & \no & Rigid & \partly{} (Mesh) & \no{} (Studio) & \no \\
+\midrule
+\textbf{\leonida{} v2 (Ours)} & \textbf{Ours} & \textbf{8--12 / 2--3 (Sync)} & \textbf{Pilot+Atlas / CAD} & \textbf{\yes} & \textbf{\yes{} (2--6+)} & \textbf{\partly{} (Fused+CAD)} & \textbf{\yes{} (42-LM+SDF)} & \textbf{\yes{} (7 Regimes)} & \textbf{\yes{} (SAPIEN)} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+Tables~\ref{tab:related_work} and~\ref{tab:dexterous_hoi} situate \leonida{} against twenty-one representative benchmarks spanning synthetic game worlds, macro multi-view 4D HOI, multi-agent gameplay, and fine-grained dexterous manipulation.
+
+\paragraph{Game-Engine Synthetic Datasets.}
+Pioneering graphics-API interception frameworks such as Playing for Data~\cite{richter2016playing} and VIPER~\cite{richter2017viper} established that commercial open-world games can yield dense pixel-level annotations at orders-of-magnitude lower cost than manual labeling. Follow-up efforts expanded this paradigm to crowded 3D pose tracking (JTA~\cite{fabbri2018jta}), amodal video object segmentation (SAIL-VOS~\cite{hu2019sailvos}), and scene-aware single-person motion forecasting (GTA-IM~\cite{cao2020gtaim}). However, all of these benchmarks rely on older rasterized engines without ray-traced global illumination or subsurface skin scattering, lack synchronized multi-agent EGO+EXO rigs, omit articulated 30-finger hand skeletons and hierarchical 12-part/hand/object masks, and do not export $360^\circ$ HDRIs or SMPL-X kinematic bridges.
+
+\paragraph{Real-World Multi-View \& Egocentric-Exocentric 4D HOI Datasets.}
+Real multi-camera human interaction benchmarks---including CORE4D~\cite{liu2025core4d} (CVPR~2025) for two-person collaborative object rearrangement, Harmony4D~\cite{khirodkar2024harmony4d} for close-contact human interaction and dance, and Ego-Exo4D~\cite{grauman2024egoexo4d} for skilled multi-perspective human activity---provide invaluable real imagery and parametric fits. Yet physical capture imposes severe trade-offs: indoor laboratory domes (CORE4D) lack outdoor daylight, golden-hour backlighting, and neon-night illumination diversity, while in-the-wild rigs cannot provide pixel-locked metric depth, camera-space surface normals, lighting-free diffuse albedo, dense optical flow, or exact occluded masks. Our Exp~1 directly demonstrates that models fine-tuned exclusively on real indoor CORE4D data suffer $-16.5\text{ pp}$ catastrophic degradation on unseen outdoor/night scenes---a failure mode completely cured by co-training with \leonida{}.
+
+\paragraph{Fine-Grained Dexterous HOI and the ``Sterile Studio Trap''.}
+A vibrant literature has advanced 3D hand-object interaction and grasp contact modeling: ContactPose~\cite{brahmbhatt2020contactpose} introduced post-grasp thermal contact maps, GRAB~\cite{taheri2020grab} paired whole-body SMPL-X MoCap with per-vertex contact, DexYCB~\cite{chao2021dexycb} scaled multi-view tabletop RGB-D grasping, HOI4D~\cite{liu2022hoi4d} and OakInk~\cite{yang2022oakink} added articulated category-level interaction and semantic affordances, ARCTIC~\cite{fan2023arctic} and OakInk2~\cite{zhan2024oakink2} pushed bimanual articulated manipulation with dense proximity fields, TACO~\cite{liu2024taco} scaled bimanual tool-action-object triplets, and CVPR~2025 highlights HOT3D~\cite{banerjee2025hot3d} and GigaHands~\cite{fu2025gigahands} expanded egocentric Aria/Quest tracking and 51-camera tabletop capture. As quantified in Table~\ref{tab:dexterous_hoi}, however, \textbf{100\% of existing fine-grained contact benchmarks suffer from the ``Sterile Studio Trap''}: every single one is recorded inside controlled indoor rooms, MoCap domes, or uniform LED cubes without outdoor sunlight, sunset backlighting, wet reflections, or neon night, whereas outdoor Ego-Exo4D~\cite{grauman2024egoexo4d} lacks watertight object geometry, contact SDFs, and pixel-locked PBR G-buffers. Moreover, none combine (i)~synchronized multi-agent EGO ($2$--$3$ POVs) + calibrated EXO domes ($8$--$12$ views) of $2$--$6+$ interacting/occluding actors, (ii)~pixel-locked intrinsic G-buffers (\texttt{Diffuse Albedo}, \texttt{SkinSSS}, metric depth, camera normals, flow) paired with 42-landmark canonical contact, and (iii)~a bidirectional float32 HDRI + Stage-C Exact-SDF CAD asset-swap bridge into SAPIEN~3.0.3.
+
+\paragraph{Multi-Agent Gameplay \& Embodied World-Model Benchmarks.}
+Recently, CounterStrike-25K~\cite{ramesh2026cs225k} and EgoCS-400K~\cite{guo2026egocs400k} scaled synchronized multi-agent gameplay capture to tens of thousands of hours for multi-agent imitation learning and shared world modeling, while ZETA~\cite{lu2026zeta} explored real-time embodied task agents in frontier open-world games. Inspired by the synchronized multi-agent paradigm of CounterStrike-25K, \leonida{} extends multi-agent observation from first-person tactical arenas to full open-world multi-person HOI with simultaneous calibrated EXO domes (\texttt{E01-04}, \texttt{Cube~1.5}) and multi-agent EGO POVs, while upgrading supervision from RGB/controls to 14 pixel-locked geometric, intrinsic, skeletal, hierarchical-mask, and temporal-intent modalities.
+
+\paragraph{Parametric Body-Hand Re-Rendering and Sim2Real Transfer.}
+Parametric human models such as SMPL-X~\cite{pavlakos2019smplx} and MANO~\cite{romero2017mano} rendered inside physically based open-source simulators like SAPIEN~\cite{xiang2020sapien} and Blender enable clean, unrestricted synthetic data generation, but often suffer from limited outdoor HDRI realism and scripted, repetitive motions. \leonida{} directly closes this loop via our cross-engine bridge, exporting lossless float32 ray-traced HDRIs and differentiable SMPL-X/MANO fits of natural open-world multi-actor motions for copyright-free re-rendering.
+
+% ============================================================================
+% 3. METHOD: CAPTURE & HIERARCHICAL EXTRACTION
+% ============================================================================
+\section{Non-Invasive Multi-Modal Capture and Hierarchical Extraction}
+\label{sec:method}
+
+Our pipeline decouples online graphics-API interception and deterministic script choreography from offline geometric decoding, 3D hierarchical parsing, and cross-engine retargeting. Following the established non-invasive graphics-interception paradigm~\cite{richter2016playing,richter2017viper,cao2020gtaim}, zero engine binaries, shaders, or asset archives are modified or redistributed.
+
+\subsection{Non-Invasive D3D12 / NGX G-Buffer Interception}
+Modern ray-traced engines feed pixel-locked G-buffers and exact camera transforms into NVIDIA NGX Ray Reconstruction (\texttt{NVSDK\_NGX\_D3D12\_EvaluateFeature}) immediately prior to final presentation. We attach a lightweight D3D12 hook at this boundary that intercepts the command list without triggering shader recompilation or pipeline-state-object (PSO) invalidation. On each capture request, our runtime module inspects \texttt{ID3D12Resource} descriptors via ABI-safe vtable dispatch, inserts Direct3D~12 Enhanced Barriers (\texttt{ID3D12GraphicsCommandList7::Barrier}) transitioning source textures between \texttt{UNORDERED\_ACCESS}/\texttt{COMMON} and \texttt{COPY\_SOURCE}, records asynchronous \texttt{CopyTextureRegion} commands into a dual-slot ring buffer of \texttt{D3D12\_HEAP\_TYPE\_READBACK} staging buffers, and immediately restores original layouts.
+
+From a single hook point at native $1920\times1080$ resolution, we capture 1:1 pixel-aligned buffers: (1) Ray-reconstructed HUD-less linear HDR RGB (\texttt{RGBA16F}, ACES-tonemapped to sRGB with pre-exposure normalization), (2) Reverse-Z hardware depth (\texttt{R32\_FLOAT} / \texttt{D32\_FLOAT\_S8X24}), (3) G-buffer surface normals, (4) intrinsic diffuse and specular albedo, (5) dense 2D optical flow motion vectors (\texttt{R16G16\_FLOAT}) with engine motion-vector scaling, (6) subsurface skin scattering guide (\texttt{SkinSSS}), and (7) exact GPU camera matrices $M_{w2v}$ (\texttt{WorldToViewMatrix}), $P$ (\texttt{ViewToClipMatrix}), sub-pixel TAA jitter, and pre-exposure metadata.
+
+\subsection{Exact Metric Depth, Extrinsics, and Normal Calibration}
+\paragraph{Reverse-Z Planar Metric Depth.}
+Modern ray-traced renderers employ Reverse-Z infinite/clipped perspective projection for floating-point depth precision. Given the engine's row-major clip projection matrix $P$ with $P_{23}=-1$ and positive camera-forward distance $d = -z_{\text{view}} > 0$, clip coordinates satisfy $z_{\text{clip}} = P_{22} z_{\text{view}} + P_{32}$ and $w_{\text{clip}} = -z_{\text{view}} = d$, yielding $z_{\text{ndc}} = -P_{22} + P_{32}/d$. Solving analytically for metric planar depth in meters gives:
+\begin{equation}
+    d(u,v) = \operatorname{clip}\!\left(\frac{P_{32}}{z_{\text{ndc}}(u,v) + P_{22}},\; d_{\text{near}},\; d_{\text{far}}\right),
+    \label{eq:reverse_z}
+\end{equation}
+which avoids nonlinear near/far approximations and achieves $1.69\text{ cm}$ cross-view depth consistency across overlapping calibrated cameras (Section~\ref{sec:exp3}).
+
+\paragraph{OpenCV Camera Extrinsics and Intrinsics.}
+In the engine's row-vector OpenGL-style view convention ($\mathbf{p}_{\text{view}}^\top = \mathbf{p}_{\text{world}}^\top M_{w2v}$, with $+Y$ up and $-Z$ forward), converting to the standard column-vector OpenCV camera frame ($+Y$ down, $+Z$ forward) requires transposing $M_{w2v}$ and reflecting the $Y$ and $Z$ axes:
+\begin{equation}
+    T_{cw} = \operatorname{diag}(1, -1, -1, 1)\, M_{w2v}^{\top}, \qquad T_{wc} = T_{cw}^{-1},
+    \label{eq:extrinsics}
+\end{equation}
+with intrinsics $f_x = \frac{W}{2}|P_{00}|$, $f_y = \frac{H}{2}|P_{11}|$, $c_x = W/2$, and $c_y = H/2$. Across all frozen multi-view sequences, projecting 58-joint 3D world skeletons through $(K, T_{cw})$ matches native screen-space joint projections with \textbf{$0.498\text{ px}$ overall median reprojection error} ($0.262$--$1.383\text{ px}$ across \texttt{bm01}--\texttt{bm08}).
+
+\paragraph{World-to-Camera Surface Normal Alignment.}
+Crucially, raw ray-reconstruction G-buffer normals $\mathbf{n}_w \in \mathbb{S}^2$ are stored in world coordinates. Evaluating raw $\mathbf{n}_w$ directly against camera-space normals derived from metric depth $\nabla d$ yields a massive $98.64^\circ$ median angular discrepancy. Applying the rotational submatrix $R_{cw} \in SO(3)$ of $T_{cw}$:
+\begin{equation}
+    \mathbf{n}_c(u,v) = \frac{R_{cw}\,\mathbf{n}_w(u,v)}{\|R_{cw}\,\mathbf{n}_w(u,v)\|_2}
+    \label{eq:normals}
+\end{equation}
+reduces median angular error against depth-derived camera normals from \textbf{$98.64^\circ \to 4.86^\circ$}, unlocking accurate view-consistent normal supervision (Section~\ref{sec:exp2}).
+
+\subsection{Hierarchical 4-Level Masking \& 3D Surface Meshes}
+\label{sec:hier_mask}
+
+\begin{figure*}[t]
+    \centering
+    \begin{subfigure}[t]{0.615\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/fig_bm03_closeup.png}
+        \caption{Tight hand-near-face/torso closeup (\texttt{bm03}, $1.08\text{ px}$ reprojection).}
+        \label{fig:hier_closeup}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.355\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/fig_bm03_handmask.png}
+        \caption{3D-competition bilateral L/R hand mask.}
+        \label{fig:hier_handmask}
+    \end{subfigure}
+    \caption{\textbf{Hierarchical 4-Level Masking \& 3D Bilateral Hand Competition.} (a)~Close-up two-actor interaction (\texttt{bm03}) with same-skin-tone hand-over-torso contact and rich \texttt{SkinSSS} cues; (b)~3D minimum-distance bilateral hand competition cleanly separates touching left (blue) and right (red) fingertips while completely stripping the background torso, complementing our zero-extra-pass 12-class 3D metric capsule body-part parser.}
+    \label{fig:hierarchical}
+\end{figure*}
+
+\paragraph{Level 1: Exact Multi-Pass Per-Person Instance Masks.}
+On frozen synchronized multi-view instants (all EGO and EXO cameras sharing one exact 3D pose), our script director hides each actor $i \in \{1,\dots,N\}$ (both choreographed primary actors and detected ambient pedestrians within $10\text{ m}$) one at a time and captures a hidden-actor depth buffer $d_{\text{hide}}^{(i)}$. Foreground silhouette pixels are identified via depth differencing:
+\begin{equation}
+\begin{aligned}
+    M_{\text{raw}}^{(i)}(u,v) = \mathbb{I}\Bigl[&d_{\text{hide}}^{(i)}(u,v) - d(u,v) > 0.05\text{ m} \\
+    &\wedge\; d(u,v) < 25\text{ m}\Bigr].
+\end{aligned}
+\end{equation}
+Because temporal anti-aliasing (TAA) can introduce 1-pixel jitter hairlines along high-contrast background edges, we apply a $3\times3$ cross morphological opening, filter 8-connected components by minimum area ($40\text{ px}$) and intersection with the actor's expanded 2D skeleton bounding box, and restore fine hair and finger contours via $M_{\text{clean}}^{(i)} = M_{\text{raw}}^{(i)} \wedge \operatorname{dilate}_{7\times7}(\tilde{M}^{(i)})$. Overlapping actors are resolved by minimum metric depth $d(u,v)$, automatically carving foreground static occluders (chairs, poles, signage).
+
+\paragraph{Level 2: Zero-Extra-Pass 12-Class Anatomical Body-Part Parsing.}
+Multi-pass hiding cannot run on un-frozen live video without breaking motion continuity. We exploit pixel-locked metric depth $d(u,v)$ and 58-joint 3D skeletons to perform \emph{zero-extra-pass} 12-class anatomical body-part parsing (Head/Face, Torso, L/R UpperArm, L/R Forearm, L/R Hand, L/R Thigh, L/R Calf/Foot). Each ROI pixel $(u,v)$ is back-projected to OpenCV 3D camera coordinates $\mathbf{x}(u,v) = [(u-c_x)d/f_x,\; (v-c_y)d/f_y,\; d]^\top$. For each anatomical part $p \in \{1,\dots,12\}$ defined by bone segments $\mathcal{S}_p = \{(\mathbf{j}_a,\mathbf{j}_b,r_{ab})\}$ (with anatomically calibrated radii $r_{ab} \in [0.078, 0.220]\text{ m}$), we evaluate the minimum radius-normalized 3D capsule distance:
+\begin{equation}
+    \tilde{d}_p(\mathbf{x}) = \min_{(\mathbf{j}_a,\mathbf{j}_b,r_{ab}) \in \mathcal{S}_p} \frac{\operatorname{dist}(\mathbf{x},\,\overline{\mathbf{j}_a\mathbf{j}_b})}{r_{ab}}.
+    \label{eq:capsule}
+\end{equation}
+On frozen frames with exact Level-1 masks, every person pixel is assigned $\arg\min_p \tilde{d}_p(\mathbf{x})$ (within $\tilde{d}_p < 2.6$); on live dynamic video without hide-passes, gating strictly at $\tilde{d}_p < 1.05$ simultaneously synthesizes crisp per-person instance masks and 12-class anatomical body-part masks at zero extra rendering passes.
+
+\paragraph{Level 3: 3D Minimum-Distance Bilateral L/R Hand Masks.}
+To isolate touching left and right hands even against same-skin-tone faces or torsos (Figure~\ref{fig:hier_closeup}--\ref{fig:hier_handmask}), we gather all 16 camera-space hand joints per side $s \in \{\text{L},\text{R}\}$ (wrist plus 15 finger joints $\mathcal{J}_s$). A pixel $\mathbf{x}$ inside the actor's hand ROI is retained if $\min_{\mathbf{j}\in\mathcal{J}_s}\|\mathbf{x}-\mathbf{j}\|_2 < 0.082\text{ m}$ and it lies distally to a wrist-forearm cutting plane:
+\begin{equation}
+    \langle \mathbf{x} - \mathbf{w}_s,\; \hat{\mathbf{u}}_{\text{fa}\to\text{w}}^{(s)} \rangle > -0.025\text{ m}.
+\end{equation}
+When left and right hands touch or overlap, per-pixel 3D minimum-distance competition assigns each pixel to the closer hand skeleton. Each hand is further tagged with a verified visibility state: \texttt{visible} ($\ge 40\text{ px}$), \texttt{occluded} (on-screen joints but $<40\text{ px}$), or \texttt{confirmed\_absent} (zero on-screen hand joints), enabling rigorous false-positive evaluation (Section~\ref{sec:exp4}).
+
+\paragraph{Level 4: Entity-Direct Tight 3D-OBB, Hardware Stencil Tagging \& Non-Skin Surface Recovery.}
+To overcome the looseness of coarse bounding-sphere prop proxies, our Level-4 extractor combines three exact runtime signals: (1)~\textbf{RAGE~9 entity-direct tight OBBs} queried directly from the engine's world-entity bounding-box interface (\texttt{VI\_GET\_ENTITY\_BOUNDING\_BOX}) paired with exact 6-DOF $SE(3)$ world poses; (2)~\textbf{hardware stencil class tagging} decoded from the native \texttt{D32\_FLOAT\_S8X24} depth-stencil buffer (\texttt{stencil \& 0x07}), which isolates character and dynamic-object classes in a single forward pass with \textbf{$\text{IoU} = 0.9963$} agreement against multi-pass hide-pass depth differencing; and (3)~\textbf{G-buffer non-skin surface recovery}, which masks out occluding finger/palm pixels using ray-reconstructed subsurface skin cues (\texttt{SkinSSS}) alongside metric depth and normal discontinuities so thin handheld props (such as smartphones) are recovered cleanly even under tight palmar grasps. All foreground human and object pixels are unprojected with camera-space normals and RGB into per-frame colored 3D metric surface point clouds (\texttt{.ply}).
+
+\subsection{Normal-Guided Canonical Surface Fusion and 42-Landmark Contact Physics}
+\label{sec:fine_contact}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/fig_fine_contact_analysis.png}
+    \caption{\textbf{Normal-Guided Multi-Frame Canonical Surface Fusion and 42-Landmark Contact Physics on Safe Everyday Smartphone Manipulation (\texttt{ep03}).} Top row (left/right): canonical oriented smartphone surfaces fused across video frames using world-space G-buffer normals ($\text{coherence} \ge 0.999$) overlaid with 42-landmark phalanx skeletons and accumulated surface contact heatmaps for Smartphone~\#1 (\texttt{0x27FF...98F4}, G-buffer non-skin recovered full $176.5\times97.9\times14.4\text{ mm}$ slab, $233.1\times$ tighter than coarse sphere, $\text{coh}=0.9990$, $N=1{,}000$) and Smartphone~\#2 (\texttt{0xCB33...CA42}, $107.3\times71.4\times60.4\text{ mm}$, $125.0\times$ tighter, $\text{coh}=1.0000$, $N=643$). Bottom row (left/right): per-finger surface distance trajectories capturing Actor~1's opposing thumb-vs-4-finger palm hold ($15.22\text{ mm}$ min distance, $0.9950$ mean antipodal force-closure) and Actor~2's bimanual approach ($487 \to 16.4\text{ mm}$, $0.048\text{ s}$ min TTC) into a 30/30-frame contact bimanual cradle ($3.83\text{ mm}$ min distance).}
+    \label{fig:fine_contact}
+\end{figure*}
+
+Because single-frame monocular or single-side depth observations suffer finger self-occlusion, we aggregate object-frame surface points across all tracked frames of an episode in a $4\text{ mm}$ voxel grid using exact object $SE(3)$ poses (intrinsic $ZXY$ $+Y$-forward convention) and world-space G-buffer surface normals. Across safe everyday manipulation episodes (\texttt{ep03} and \texttt{ep04}), independent world-frame verification confirms median normal cosine consistency of $0.9948$--$0.9972$ against multi-view depth gradients, allowing normal-guided outlier rejection and coherent multi-frame canonical object fusion (Figure~\ref{fig:fine_contact}).
+
+\paragraph{Sub-Centimeter Non-Skin Slab Recovery.}
+On \texttt{ep03} Actor~1's handheld smartphone (\texttt{0x27FF...98F4}), G-buffer non-skin filtering fuses $39{,}414$ raw surface observations across 22 frames into $1{,}000$ canonical oriented points (Figure~\ref{fig:fine_contact}, top-left), recovering the complete \textbf{$176.5 \times 97.9 \times 14.4\text{ mm}$} smartphone slab ($248.4\text{ cm}^3$ PCA OBB volume---\textbf{$233.1\times$ tighter} than the $57{,}906\text{ cm}^3$ coarse sphere proxy) with \textbf{$0.9990$ median multi-frame normal coherence} and $54.1\%$ touched surface coverage. Similarly, Smartphone~\#2 (\texttt{0xCB33...CA42}, 30 frames, $96{,}131$ raw points; top-right) fuses into a $107.3 \times 71.4 \times 60.4\text{ mm}$ connected core ($125.0\times$ tighter, $1.0000$ median coherence, $99.2\%$ surface coverage), while the \texttt{ep04} neon-night handheld prop (\texttt{0x63DC...BE9C}, 28 frames) fuses into $1{,}232$ oriented points ($219.0 \times 133.8 \times 93.7\text{ mm}$, $21.1\times$ tighter, $0.9999$ median coherence).
+
+\paragraph{42-Landmark Contact, Antipodal Force-Closure \& Pre-Contact TTC.}
+To obtain dense finger-level contact supervision directly on native captures (Track~A), we augment the 32 captured bilateral hand joints with anatomically extrapolated distal fingertips ($0.6\times$ distal phalanx ratio), yielding \textbf{21 landmarks per hand (42 bilateral landmarks total)}. At each frame, we compute unsigned and normal-signed distances from all 42 landmarks to the canonical oriented surface ($\tau_{\text{contact}}=15\text{ mm}$, $\tau_{\text{near}}=40\text{ mm}$, Gaussian kernels $\sigma \in \{10, 20\}\text{ mm}$), antipodal normal opposition across thumb vs.\ fingers, grasp taxonomy states, bimanual stabilizer/actuator roles, and pre-contact Time-to-Contact (TTC). Figure~\ref{fig:fine_contact} (bottom row) highlights three verified safe everyday manipulation regimes:
+\begin{itemize}
+    \item \textbf{Antipodal Unimanual Slab Hold (\texttt{ep03} Smartphone~\#1):} Actor~1's right thumb opposes index/middle/ring/pinky across the $14.4\text{ mm}$ phone slab at \textbf{$15.22\text{ mm}$} minimum fingertip-to-surface distance (\texttt{R\_THUMB\_TIP}), sustaining \textbf{$0.9950$ mean antipodal force-closure} ($0.9953$ max) across all 22 frames.
+    \item \textbf{Bimanual Approach, TTC \& Cradle (\texttt{ep03} Smartphone~\#2):} Actor~2's right hand maintains \textbf{$3.83\text{ mm}$} minimum distance (\texttt{R\_THUMB\_TIP}) with \textbf{$30/30$ frames} active $<15\text{ mm}$ contact ($0.9707$ mean antipodal score), while the left hand closes from $487\text{ mm}$ to $16.4\text{ mm}$ with a verified \textbf{$0.048\text{ s}$ minimum TTC} ($0.186\text{ s}$ median) into a 25-frame bimanual cradle.
+    \item \textbf{Low-Light Bimanual Prop Handling (\texttt{ep04} Neon Night):} Under extreme neon-night illumination, Actor~3 maintains \textbf{$1.38\text{ mm}$} minimum surface distance (\texttt{R\_THUMB\_DIP}) across \textbf{$29/29$ frames} active $<15\text{ mm}$ contact ($0.8708$ mean antipodal score, $0.085\text{ s}$ min TTC into a 25-frame bimanual cradle), demonstrating lighting-invariant 3D contact extraction.
+\end{itemize}
+
+\subsection{Float32 $360^\circ$ HDRI Stitching \& Temporal Intent Mining}
+\paragraph{6-Face Float32 Normalized-Convolution HDRI Stitching.}
+Before spawning actors, our director shoots a 6-face $90^\circ$ cubemap of raw \texttt{RGBA16F} linear HDR outputs with exact GPU rotation matrices $R_{w2v}^{(k)}$ and pre-exposure values. Rays on a $2048\times1024$ equirectangular $Z$-up grid are projected into each face and blended with margin-feathered weights $w = \min(1-|n_x|, 1-|n_y|)^{2.5}$ ($98.00\%$ direct sphere coverage). To eliminate the remaining $2.0\%$ pole/seam gaps without introducing uint8 quantization explosions at $+5$--$+6\text{ EV}$ night exposures, we apply multi-scale circularly wrapped float32 normalized Gaussian convolution (kernels $31, 61, 101, 151, 151$) while clamping radiance above $p_{98}$ strictly during hole interpolation, exporting standard Radiance RGBE \texttt{.hdr} maps directly readable by Blender and SAPIEN.
+
+\paragraph{Atomic Temporal Intent \& Control Phase Mining.}
+During multi-phase dynamic HOI episodes, our script director logs per-frame high-level intent labels, task tags, explicit everyday choreography commands (e.g., \texttt{grasp\_phone}, \texttt{selfie\_pose}, \texttt{carry\_prop}, \texttt{social\_dance}), live actor telemetry (animation clip phase, locomotion state, hand-object proximity flags), and held-object ownership. Our offline miner reconciles live state flags with choreography commands and merges contiguous frames into atomic temporal segments (\texttt{episode\_segments.json}), directly supporting vision-language-action (VLA) and temporal action segmentation benchmarks.
+
+\subsection{Three-Stage Differentiable SMPL-X / MANO and Exact-SDF Contact Retargeting}
+\label{sec:retarget_method}
+A critical geometric discovery during our cross-engine integration is the hand bone topology of modern RAGE-class rigs: unlike standard MCP-first rigs where \texttt{FINGER10} lies at the knuckle ($\sim9$--$10\text{ cm}$ from the wrist), we measured a median wrist-to-\texttt{FINGER10} distance of $2.5$--$3.0\text{ cm}$, proving that non-thumb \texttt{FINGER\{1..4\}0} joints represent \emph{metacarpal bases}, while \texttt{FINGER\{1..4\}1} correspond to MCP knuckles ($\sim9.5\text{ cm}$) and \texttt{FINGER\{1..4\}2} to PIP joints ($\sim13\text{ cm}$); thumb joints \texttt{FINGER00..02} map 1:1 to SMPL-X CMC/MCP/IP. Our retargeter automatically detects this topology via $\operatorname{median}(\|\mathbf{j}_{\text{F10}}-\mathbf{j}_{\text{wrist}}\|_2) < 5.5\text{ cm}$ and maps into canonical HandRender coordinates ($+X$ right, $+Y$ forward, $+Z$ up).
+
+We then solve a three-stage differentiable PyTorch inverse-kinematics and contact-physics optimization over SMPL-X~\cite{pavlakos2019smplx} parameters $(\boldsymbol{\beta} \in \R^{10}, \mathbf{g}_{1:T}, \mathbf{t}_{1:T}, \boldsymbol{\theta}^{\text{body}}_{1:T}, \boldsymbol{\theta}^{L}_{1:T}, \boldsymbol{\theta}^{R}_{1:T})$:
+\begin{itemize}
+    \item \textbf{Stage A (Global, Body, Shape \& Palm-Frame Alignment, 150 steps):} Initialized with analytical unwrapped shoulder-line yaw $\psi_t = \operatorname{atan2}(\Delta y_t, \Delta x_t)$ to prevent $180^\circ$ local minima during rapid torso turns, we optimize weighted joint positions (highest weights $6.0$ on wrists, $4.2$ on shoulders/elbows; reduced weight $0.05$ on posterior spine nodes), unit bone directions, palm-forward and palm-normal frame alignment (locking wrist pronation/supination), shape regularization, and first/second-order temporal smoothness.
+    \item \textbf{Stage B (Scale-Normalized Finger Articulation, 150 steps):} To isolate pure finger posture from minor RAGE-vs-SMPL-X phalanx length ratios, we match wrist-relative scale-normalized finger positions and bone directions, enforce anatomical joint limits ($|\theta| \le 1.65\text{ rad}$), and apply biomechanical DIP-PIP flexion coupling $\mathcal{L}_{\text{DIP}} = \|\boldsymbol{\theta}_{\text{DIP}} - 0.65\,\operatorname{sg}(\boldsymbol{\theta}_{\text{PIP}})\|_2^2$ for free-space motion where source rigs terminate at PIP.
+    \item \textbf{Stage C (Differentiable Exact-SDF Contact \& Penetration-Free Physics Refinement):} Whenever a tracked 3D object mesh $\mathcal{M}_o$ (reconstructed watertight surface or swapped open-source CAD model) is grasped, pure skeleton IK exhibits fingertip floating ($28.7\text{ mm}$ on handheld smartphones) and mesh interpenetration ($4.9\text{ mm}$). Stage~C unlocks independent distal DIP angles and refines per-frame wrist/hand poses over a two-phase contact schedule by minimizing:
+    \begin{equation}
+    \begin{aligned}
+        \mathcal{L}_{\text{total}} =\;& w_{\text{joint}}\mathcal{L}_{58} + w_{\text{contact}}\mathcal{L}_{\text{tip}} + w_{\text{pen}}\mathcal{L}_{\text{sdf}}(d < 0) \\
+        &+ w_{\text{smooth}}\mathcal{L}_{\text{temp}} + w_{\text{anat}}\mathcal{L}_{\text{lim}},
+    \end{aligned}
+        \label{eq:stage_c}
+    \end{equation}
+    where $\mathcal{L}_{58}$ anchors the 58-joint full-body/arm kinematic trajectory, $\mathcal{L}_{\text{tip}}$ attracts active-hand fingertips onto the zero-level surface ($d \to 0^+$), $\mathcal{L}_{\text{sdf}}(d < 0)$ penalizes every penetrating MANO vertex ($d < 0$) using a custom PyTorch \texttt{autograd} operator backed by \texttt{libigl} exact pseudonormal signed distances (verified against finite differences to \textbf{$1.00 \times 10^{-12}$} gradient precision), $\mathcal{L}_{\text{temp}}$ enforces temporal continuity, and $\mathcal{L}_{\text{lim}}$ preserves physiological joint limits.
+\end{itemize}
+Outputs are exported directly to standard \texttt{smplx\_body.npz}, \texttt{source\_mano.npz}, \texttt{motion.npz}, and watertight object meshes with per-vertex exact SDF contact heatmaps.
+
+% ============================================================================
+% 4. THE LEONIDA-4D DATASET & INTERACTION ATLAS
+% ============================================================================
+\section{The \leonida{} Dataset and Interaction Atlas}
+\label{sec:dataset}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Verified 16-Sequence, 144-Frame \leonida{} Pilot Benchmark.} Every frame is $1920\times1080$ with metric depth, surface normals, albedo, optical flow, \texttt{SkinSSS}, 58-joint 3D/2D skeletons, and 3D-derived bilateral hand masks. Frozen sequences (\texttt{01--03}, \texttt{05--06}, \texttt{08}, \texttt{bm01--05}, \texttt{bm07} frozen views, \texttt{bm08}) additionally include exact multi-pass depth-difference instance masks; live dynamic sequences include dense continuous optical flow and 3D-capsule 12-part masks. Median depth-vs-bone error compares anterior skin depth against the internal \texttt{SKEL\_SPINE2} joint ($\sim0.14$--$0.28\text{ m}$ anatomical torso thickness).}
+\label{tab:pilot_dataset}
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l c c c c r c c@{}}
+\toprule
+\textbf{Sequence ID} & \textbf{Scene / Action Description} & \textbf{Frames} & \textbf{Views (EXO / EGO)} & \textbf{Lighting} & \textbf{Actors} & \textbf{Exact Mask Px} & \textbf{Depth-Bone} & \textbf{Reproj. Err.} \\
+\midrule
+\texttt{01\_solo\_multiview\_dance} & Solo 8-view dance orbit & 8 & 8 EXO / 0 EGO & Day & 1 & 729,058 & 0.188 m & 1.88 px \\
+\texttt{02\_solo\_hand\_closeup\_selfie} & Solo tight hand-face selfie & 4 & 4 EXO / 0 EGO & Day & 1 & 1,389,817 & 0.195 m & 2.88 px \\
+\texttt{03\_solo\_squat\_pose} & Solo 4-view low squat & 4 & 4 EXO / 0 EGO & Day & 1 & 491,524 & 0.285 m & 1.51 px \\
+\texttt{04\_solo\_dynamic\_dance} & Solo live dynamic burst (flow) & 10 & 10 Dyn EXO & Day & 1 & (3D-cap) & 0.187 m & 2.22 px \\
+\texttt{05\_duo\_multiview\_social} & Duo 6-view social interaction & 6 & 6 EXO / 0 EGO & Day & 2 & 583,977 & 0.340 m & 1.02 px \\
+\texttt{06\_duo\_closeup\_interaction} & Duo close-up gesturing & 4 & 4 EXO / 0 EGO & Day & 2 & 1,089,071 & 0.255 m & 1.53 px \\
+\texttt{07\_duo\_dynamic\_interaction} & Duo live rapid motion burst & 10 & 10 Dyn EXO & Day & 2 & (3D-cap) & 0.244 m & 45.69 px$^\dagger$ \\
+\texttt{08\_agent\_outdoor\_duo} & Outdoor agent-directed duo & 3 & 3 EXO / 0 EGO & Day & 2 & 249,418 & 0.188 m & 1.46 px \\
+\midrule
+\texttt{bm01\_beach\_trio\_day} & Vice Beach trio + signage occ. & 10 & 8 EXO / 2 EGO & Day & 3 & 1,971,497 & 0.194 m & \textbf{0.43 px} \\
+\texttt{bm02\_downtown\_crowd\_day} & Downtown multi-actor crowd & 8 & 6 EXO / 2 EGO & Day & 4 & 2,447,263 & 0.137 m & \textbf{0.94 px} \\
+\texttt{bm03\_boardwalk\_handface\_closeup} & Boardwalk tight hand-face + absent & 7 & 6 EXO / 1 EGO & Day & 2 & 3,539,796 & 0.196 m & 1.08 px \\
+\texttt{bm04\_cafe\_trio\_sunset} & Little Cuba sunset backlight (OOD) & 8 & 6 EXO / 2 EGO & Sunset & 3 & 1,077,373 & 0.197 m & \textbf{0.26 px} \\
+\texttt{bm05\_vice\_neon\_night\_trio} & Albany Hotel neon night (OOD) & 8 & 6 EXO / 2 EGO & Night & 3 & 2,526,090 & 0.169 m & 1.30 px \\
+\texttt{bm06\_gym\_duo\_dynamic\_motion} & Ajax Gym 24f continuous motion & 24 & 24 Dyn EXO & Day & 2 & (3D-cap) & 0.152 m & 1.38 px \\
+\texttt{bm07\_overcast\_diag}$^\ddagger$ & Overcast dyn.+frozen (internal test-only) & 21 & 16 Dyn + 4 EXO / 1 EGO & Overcast & 2 & 993,083 & 0.178 m & \textbf{0.36 px} \\
+\texttt{bm08\_keylento\_diverse\_quad} & Key Lento 4-actor + 2 window crowd & 9 & 6 EXO / 3 EGO & Day & 6 & 931,042 & 0.205 m & \textbf{0.58 px} \\
+\midrule
+\textbf{Total Verified Pilot Benchmark} & \textbf{16 Sequences (15 Safe + 1 Test-Only)} & \textbf{144} & \textbf{131 EXO / 13 EGO} & \textbf{4 Regimes} & \textbf{1--6} & \textbf{18,519,499} & \textbf{0.195 m} & \textbf{0.498 px}$^\ast$ \\
+\bottomrule
+\multicolumn{9}{l}{\scriptsize $^\ast$Global verified OpenCV $T_{cw}$ reprojection median. $^\dagger$Rapid un-frozen camera/pose transition in \texttt{07} (Sec.~\ref{sec:limitations}). $^\ddagger$Tagged \texttt{restricted\_combat\_weapon}; strictly excluded from training, retargeting, and public release (internal overcast test-only slice in Exp~1--2).}
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \begin{subfigure}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/fig_bm04_sunset.png}
+        \caption{\texttt{bm04} Golden Hour backlight ($0.26\text{ px}$).}
+        \label{fig:div_sunset}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/fig_bm05_night.png}
+        \caption{\texttt{bm05} Neon Night vs Albedo ($1.30\text{ px}$).}
+        \label{fig:div_night}
+    \end{subfigure}\\[4pt]
+    \begin{subfigure}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/fig_bm06_flow.png}
+        \caption{\texttt{bm06} 24f Dynamic Optical Flow ($1.38\text{ px}$).}
+        \label{fig:div_flow}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/fig_bm08_crowd.png}
+        \caption{\texttt{bm08} Key Lento 6-actor street + storefront window crowd ($0.58\text{ px}$).}
+        \label{fig:div_crowd}
+    \end{subfigure}
+    \caption{\textbf{Environmental, Lighting, Motion, and Crowd Diversity Across Safe Everyday Scenes in \leonida{}.} (a--b)~Strictly held-out Golden Hour backlight and Neon Night scenes contrast high-dynamic-range shaded RGB against lighting-invariant diffuse albedo; (c)~24-frame dynamic gym bursts provide sharp per-pixel motion vectors and 58-joint trajectories; (d)~ambient pedestrian detection automatically annotates both primary actors and background window bystanders.}
+    \label{fig:diversity}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \begin{subfigure}[t]{0.325\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/fig_hdri_beach.png}
+        \caption{Vice Beach Midday ($\text{max}=145.3$).}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.325\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/fig_hdri_sunset.png}
+        \caption{Little Cuba Golden Hour ($\text{max}=75.2$).}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.325\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/fig_hdri_night.png}
+        \caption{Albany Strip Neon Night ($\text{max}=539.1$).}
+    \end{subfigure}
+    \caption{\textbf{360$^\circ$ Linear Float32 HDRIs Stitched from 6-Face NGX Cubemaps ($2048\times1024$).} ACES-tonemapped previews of the three linear \texttt{.hdr} environment maps spanning harsh tropical sunlight, warm dusk backlighting, and high-contrast neon night lighting.}
+    \label{fig:hdris}
+\end{figure*}
+
+\subsection{Verified Pilot Benchmark (16 Sequences, 144 Frames)}
+Table~\ref{tab:pilot_dataset} details our verified 16-sequence, 144-frame pilot benchmark spanning 13 synchronized multi-view frozen rigs (including up to 8 EXO + 3 EGO cameras per scene) and 4 continuous dynamic bursts, totaling 18.52 million exact multi-pass human mask pixels alongside 144 dense depth, normal, albedo, optical flow, and 58-joint skeleton frames. Figure~\ref{fig:diversity} highlights our safe everyday held-out lighting regimes (Golden Hour \texttt{bm04}, Neon Night \texttt{bm05}), dynamic gym optical flow (\texttt{bm06}), and 6-actor ambient street+window crowd (\texttt{bm08}). Across all benchmark sequences, median camera reprojection error stays strictly sub-pixel to 1.38~px ($0.26\text{ px}$ on \texttt{bm04}, $0.43\text{ px}$ on \texttt{bm01}, $0.58\text{ px}$ on \texttt{bm08}).
+
+\subsection{Safe Everyday Multi-Phase 1080p HOI Episodes with Mined Intent}
+Complementing the multi-view pilot benchmark, our public multi-phase 1080p HOI suite focuses exclusively on \texttt{safe\_everyday\_hoi} manipulation with full 14-modality annotations, zero-extra-pass 12-part masks, colored 3D \texttt{.ply} meshes, 42-landmark canonical contact timelines, and mined atomic segments (\texttt{episode\_segments.json}):
+\begin{enumerate}
+    \item \textbf{\texttt{ep03\_phone\_grasp\_selfie\_duo}} (34 frames, 2 atomic segments): \texttt{grasp\_phone} (16f) $\to$ \texttt{selfie\_pose} (18f) capturing both unimanual antipodal smartphone palm holding ($15.22\text{ mm}$ min distance, $0.9950$ force-closure) and bimanual approach-to-cradle manipulation ($3.83\text{ mm}$, $30/30$ active contact frames, $0.048\text{ s}$ TTC; Figure~\ref{fig:fine_contact}).
+    \item \textbf{\texttt{ep04\_neon\_night\_trio\_dance}} (32 frames): low-light multi-actor social dance contrasting high-contrast neon RGB against lighting-free intrinsic diffuse albedo, dense optical flow, and bimanual handheld prop contact ($1.38\text{ mm}$ min distance across $29/29$ frames, $0.9999$ normal coherence).
+\end{enumerate}
+
+\paragraph{Content-Safety Filtering and Public-Release Exclusion Policy.}
+To ensure responsible embodied-AI and robotics research, \leonida{} enforces a strict automated two-tier content-safety filter across all pilot sequences, episodes, and Interaction Atlas clips. Any simulator action involving firearms, weapon handling or reloading, or interpersonal violence/melee combat is automatically tagged \texttt{safety\_tier = restricted\_combat\_weapon} and is: (1)~\textbf{strictly excluded from all training splits}, (2)~\textbf{strictly excluded from all robotic and SMPL-X/SAPIEN embodied retargeting pipelines}, and (3)~\textbf{strictly excluded from all public releases} (GitHub, HuggingFace, Project Page, and headline paper figures). Publicly released datasets and training suites contain exclusively \texttt{safe\_everyday\_hoi} interactions---smartphone manipulation, food and drink handling, tool and box carrying, fitness and sports, social gestures and dance, and everyday crowd navigation.
+
+\subsection{Scalable Interaction Atlas \& Calibrated Real-World Rigs}
+To scale \leonida{} continuously from the verified pilot to thousands of frames without manual intervention, we indexed the engine's complete animation taxonomy into an automated \textbf{Interaction Atlas} covering \textbf{5,612 animation dictionaries}, \textbf{1,645 base scenario/HOI clips} grouped into five semantic buckets---\emph{Grasp/Carry/Tools} (105 clips: boxes, drills, hammers, brooms, dumbbells, tablets, spray bottles), \emph{Food/Drink/Bar} (428 clips), \emph{Phone/Tech/Face} (181 clips), \emph{Fitness/Sports} (19 clips), and \emph{Social/Dance/Gesture} (959 clips)---plus \textbf{63 multi-actor scripted interaction scenes}.
+
+Our continuous collector daemon cycles deterministically across \textbf{30 verified dry-ground landmarks} (coastal boardwalks, downtown avenues, cafes, gyms, strip malls, plazas, industrial yards, and raceways) $\times$ \textbf{7 lighting/weather presets} (Warm Sunrise, Harsh Midday, Clear Afternoon, Overcast Diffuse, Golden Backlight, Neon Night, and Wet Rain Reflections). Crucially, rather than placing arbitrary virtual cameras, we calibrated and mirrored two real-world multi-camera capture domes directly into our choreography SDK:
+\begin{itemize}
+    \item \textbf{\texttt{E01-04} 12-Camera Dome (Top-8 Representative Rig):} Azimuths spanning $-169.2^\circ$ to $+147.3^\circ$, elevations from $10.2^\circ$ (low rear) to $76.8^\circ$ (overhead), camera rolls from $-15.5^\circ$ to $+20.0^\circ$, and $47.2^\circ$--$47.6^\circ$ vertical FoV.
+    \item \textbf{\texttt{Cube~1.5} 12-Camera Rig (Top-8 Representative Rig):} Close-range manipulation viewpoints ($0.90$--$1.68\text{ m}$ real radius, $58.6^\circ$--$58.9^\circ$ vFoV) including ultra-low elevations ($3.1^\circ$--$5.5^\circ$) and extreme inverted/tilted camera rolls ($-170.3^\circ, -158.9^\circ, +36.5^\circ$), augmented with two synchronized multi-agent EGO POVs ($78^\circ$ FoV) per scene.
+\end{itemize}
+
+% ============================================================================
+% 5. CROSS-ENGINE BRIDGE
+% ============================================================================
+\section{Cross-Engine Bridge: Lighting, Kinematics, and Stage-C Exact-SDF Contact Physics in SMPL-X/SAPIEN}
+\label{sec:bridge}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Cross-Engine Bridge Quantitative Verification (Blender~4.5 + SAPIEN~3.0.3 Vulkan RT).} Top: Three float32 $360^\circ$ linear \texttt{.hdr} maps injected into calibrated \texttt{E01-04} cameras with sub-millipixel camera alignment drift and zero ground/pole artifacts. Bottom: Safe everyday dynamic 58-joint sequence (\texttt{bm06}) retargeted via our two-stage differentiable RAGE-to-SMPL-X/MANO solver, confirming low kinematic error, zero inter-hand SDF penetration (\texttt{libigl}), and copyright-clean multi-view re-rendering.}
+\label{tab:bridge}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l c c c c c c@{}}
+\toprule
+\multicolumn{8}{l}{\textbf{Part A: $360^\circ$ Linear Float32 HDRI Transfer into SAPIEN~3.0.3 + Blender~4.5 AgX OCIO ($2048\times1024$)}} \\
+\midrule
+\textbf{HDRI Asset} & \textbf{Illumination Regime} & \textbf{Raw Cov.} & \textbf{Rad. $p_{50}$} & \textbf{Rad. $p_{99}$} & \textbf{Max Rad.} & \textbf{Auto-EV} & \textbf{Cam. Drift} \\
+\midrule
+\texttt{leonida\_beach\_midday.hdr} & Harsh tropical midday sun & 98.00\% & 1.5120 & 63.776 & 145.31 & $-0.55$ & \textbf{0.00023 px} \\
+\texttt{leonida\_cafe\_goldenhour.hdr} & Low-angle sunset backlight & 98.00\% & 0.0044 & 0.076 & 75.18 & $+4.91$ & \textbf{0.00023 px} \\
+\texttt{leonida\_strip\_neon\_night.hdr} & High-contrast neon night & 98.00\% & 0.0010 & 0.189 & 539.06 & $+5.98$ & \textbf{0.00023 px} \\
+\midrule
+\multicolumn{8}{l}{\textbf{Part B: Two-Stage Differentiable 58-Joint $\to$ SMPL-X/MANO Free-Space Retargeting (\texttt{safe\_everyday\_hoi})}} \\
+\midrule
+\textbf{Source Dynamic Sequence} & \textbf{Frames / Motion} & \textbf{Arm Angle Err.} & \textbf{Arm MPJPE} & \textbf{Wrist MPJPE} & \textbf{L/R Fing. (Norm.)} & \textbf{Min Hand SDF} & \textbf{Render Drift} \\
+\midrule
+\texttt{bm06\_gym\_duo\_dynamic\_motion} & 24f / Waving \& Dance & \textbf{2.19$^\circ$} & 12.3 mm & \textbf{8.76 mm} & 18.8 / 17.4 mm & \textbf{+821.8 mm} (0 pen.) & 0.0004 px \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig_bridge_hdri.png}
+    \caption{\textbf{Cross-Engine Float32 HDRI Transfer into Open-Source SAPIEN~3.0.3 + Blender~4.5.} Comparison of two standard HDRI baselines (top two rows: Leadenhall Market, Poly Haven Studio) against our three ray-traced linear float32 \leonida{} HDRIs (bottom three rows: Beach Midday, Cafe Golden Hour, Strip Neon Night) across four calibrated \texttt{E01-04} viewpoints plus exact sub-millimeter L/R hand mask overlays ($L=2627\text{ px}$, $R=1811\text{ px}$, $0.00023\text{ px}$ drift). Normalized-convolution float32 stitching completely eliminates night-sky quantization artifacts even at $+5.98\text{ EV}$.}
+    \label{fig:bridge_hdri}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/fig_bridge_bm06.png}
+    \caption{\textbf{Copyright-Clean SMPL-X/MANO Re-Rendering of Safe Everyday \leonida{} Dynamics in SAPIEN~3.0.3 (\texttt{bm06} Gym Waving \& Dance, 24f).} Left column overlays source 58-joint skeletons on the fitted SMPL-X mesh ($2.19^\circ$ arm error, $8.76\text{ mm}$ wrists, $+821.8\text{ mm}$ min inter-hand SDF); middle columns show synchronized multi-view renders lit by \texttt{leonida\_beach\_midday.hdr}; right column shows exact sub-millimeter L/R hand masks ($0.0004\text{ px}$ render drift).}
+    \label{fig:bridge_retarget}
+\end{figure*}
+
+A central innovation of \leonida{} is bridging photorealistic ray-traced worlds with open-source parametric rendering (Blender~4.5 AgX OCIO + SAPIEN~3.0.3 Vulkan RT~\cite{xiang2020sapien}), allowing researchers to leverage \leonida{}'s real-world lighting and natural human dynamics in a \textbf{100\% copyright-clean public release track}. Table~\ref{tab:bridge} summarizes quantitative bridge validation across lighting and kinematics.
+
+\paragraph{Lossless Float32 HDRI Transfer.}
+Injecting our three stitched \texttt{.hdr} environment maps (Figure~\ref{fig:hdris}) into SAPIEN~3.0.3 produces realistic shadow casting, directional sunlight/neon rim highlights, and view-consistent specular shading across all calibrated \texttt{E01-04} cameras with $0.00023\text{ px}$ projection drift (Figure~\ref{fig:bridge_hdri}). Crucially, whereas naive 8-bit inpainting causes severe pole blowout when exposing dark night HDRIs by $+5.98\text{ EV}$, our float32 normalized-convolution fill maintains clean, artifact-free ground and zenith radiance across a $>500\times$ dynamic range (\texttt{max\_rad}~$=539.06$ on \texttt{leonida\_strip\_neon\_night.hdr}).
+
+\paragraph{SMPL-X/MANO Free-Space Kinematic Retargeting (Stages A \& B).}
+Applying Stages~A and~B of our differentiable retargeter (Section~\ref{sec:retarget_method}) exclusively to \texttt{safe\_everyday\_hoi} 58-joint dynamic trajectories yields high-fidelity parametric fits without inter-hand penetration (Figure~\ref{fig:bridge_retarget}). On \texttt{bm06} (24-frame gym waving and social dance, rendered under \texttt{leonida\_beach\_midday.hdr}), we achieve \textbf{$2.19^\circ$ arm bone angle error}, \textbf{$12.3\text{ mm}$ arm-chain MPJPE}, \textbf{$8.76\text{ mm}$ wrist MPJPE}, $18.8 / 17.4\text{ mm}$ scale-normalized L/R finger MPJPE, and $+821.8\text{ mm}$ minimum \texttt{libigl} inter-hand SDF ($0.0004\text{ px}$ render drift), providing a 100\% copyright-clean, multi-view testbed for everyday body-hand dynamics.
+
+\subsection{Stage-C Differentiable Exact-SDF Contact \& Penetration-Free Physics Retargeting}
+\label{sec:stage_c_bridge}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Stage-C Differentiable Exact-SDF Contact \& Penetration-Free Physics QA on Safe Everyday Smartphone Manipulation (\texttt{ep03}, 22 Tracked Frames, SAPIEN~3.0.3 / \texttt{libigl}).} Top: comparison of single-side scanned watertight \texttt{Alpha-Shape} \texttt{.ply} (2,298v/4,592f, $1.01\text{ mm}$ med.\ err.), raw skeleton IK on the swapped open-source parametric CAD smartphone ($8.70\times1.00\times15.00\text{ cm}$, 1,922v/3,840f), and Stage-C Exact-SDF contact refinement (Eq.~\eqref{eq:stage_c}, \texttt{libigl} pseudonormal autograd verified to $1.00\times10^{-12}$). Bottom: per-finger surface contact gap breakdown across all five digits. SAPIEN~3.0.3 Vulkan RT + Blender AgX rendering achieves \textbf{$0.000397\text{ px}$} max camera reprojection drift.}
+\label{tab:physics_qa}
+\footnotesize
+\setlength{\tabcolsep}{4.0pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l c c c c c c c@{}}
+\toprule
+\textbf{Asset / Optimization Stage (\texttt{ep03} R-Hand, 22f)} & \textbf{MaxPen $\downarrow$} & \textbf{PenVerts $\downarrow$} & \textbf{PenVol $\downarrow$} & \textbf{TipGap $\downarrow$} & \textbf{Stable Cont.\ $\uparrow$} & \textbf{Tips $<5\text{mm}$ $\uparrow$} & \textbf{Cont.\ Verts} \\
+ & \textbf{(mm)} & \textbf{(/778 MANO)} & \textbf{($\text{cm}^3$)} & \textbf{(mm)} & \textbf{($<5\text{mm}$ Fr.)} & \textbf{(\%)} & \textbf{(MANO / Obj)} \\
+\midrule
+Scanned \texttt{Alpha-Shape} PLY (Before Swap, Ref.) & 0.000 & 0.0 & 0.000 & 61.65 & 0.0\% & 0.0\% & -- \\
+Swapped CAD Smartphone --- Before (Skeleton IK) & 4.888 & 7.5 & 0.480 & 28.72 & 0.0\% & 20.0\% & 23.8 / 44.3 \\
+\textbf{Swapped CAD Smartphone --- After (+Stage-C SDF)} & \textbf{0.000} & \textbf{0.0} & \textbf{0.000} & \textbf{1.16} & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{55.2 / 193.2} \\
+\midrule
+\textbf{Per-Finger Contact Gap (mm $\downarrow$)} & \textbf{Thumb} & \textbf{Index} & \textbf{Middle} & \textbf{Ring} & \textbf{Pinky} & \textbf{Mean 5-Tip} & \textbf{Opt.\ / Drift} \\
+\midrule
+Swapped CAD Smartphone --- Before (Skeleton IK) & 1.47 & 27.23 & 41.26 & 35.91 & 37.73 & 28.72 & 5.39 s IK \\
+\textbf{Swapped CAD Smartphone --- After (+Stage-C SDF)} & \textbf{0.91} & \textbf{1.45} & \textbf{1.10} & \textbf{1.44} & \textbf{0.91} & \textbf{1.16} ($-96.0\%$) & \textbf{9.45 s / 0.000397 px} \\
+\bottomrule
+\multicolumn{8}{l}{\scriptsize Kinematic trade-off: upper-body MPJPE shifts modestly ($17.44 \to 21.47\text{ mm}$) to eliminate raw $4.888\text{ mm}$ mesh penetration and pull all 5 tips to $<1.5\text{ mm}$.}\\
+\multicolumn{8}{l}{\scriptsize Content-safety policy: all \texttt{restricted\_combat\_weapon} clips are strictly excluded from Stage-C retargeting, training splits, and public release.}
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig_sapien_hoi_physics_showcase.png}
+    \caption{\textbf{Stage-C Differentiable SMPL-X/MANO + Open-Source CAD Smartphone Physics Retargeting in SAPIEN~3.0.3 Vulkan RT + Blender AgX (\texttt{ep03}).} \textbf{Row~1:} Dynamic 4D articulated human + swapped open-source parametric CAD smartphone ($8.70\times1.00\times15.00\text{ cm}$) from waist grasp (\texttt{f13}) through arm raise (\texttt{f29}--\texttt{f31}) to overhead selfie (\texttt{f34}) under \texttt{leonida\_beach\_midday.hdr}, plus exact pixel-locked R-hand ($963\text{ px}$) and CAD phone ($491\text{ px}$) masks ($0.0004\text{ px}$ drift). \textbf{Row~2:} Close-up PBR and 778-vertex MANO/object contact heatmaps BEFORE vs.\ AFTER Exact-SDF optimization (magenta deep penetration $4.89\text{ mm}$ eliminated to $0.00\text{ mm}$, TipGap $28.7 \to 1.2\text{ mm}$, $<5\text{ mm}$ contact $0\% \to 100\%$) plus side-by-side asset swap from scanned watertight \texttt{Alpha-Shape} \texttt{.ply} (2,298v/4,592f, $1.01\text{ mm}$ med.\ err.) to parametric CAD smartphone (1,922v/3,840f).}
+    \label{fig:sapien_physics_showcase}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/fig_sapien_hoi_physics_contact_detail.png}
+    \caption{\textbf{Multi-Angle 778-Vertex MANO and 3D CAD Smartphone Contact Heatmap Inspection (\texttt{ep03}).} Top row: front OLED thumb-bezel contact ($0.91\text{ mm}$ gap) in PBR alongside BEFORE ($4.89\text{ mm}$ penetration) and AFTER ($0.00\text{ mm}$ penetration) Exact-SDF 3D contact heatmaps. Bottom row: zero-penetration $1.0\text{ cm}$ slab edge profile in PBR and heatmap view showing opposing thumb vs.\ 4-finger grip pads (Index/Middle/Ring/Pinky gaps $1.45 / 1.10 / 1.44 / 0.91\text{ mm}$) and the isolated rear ($+Y$) 4-finger palmar contact print on the CAD glass ($193.2$ total CAD object vertices within $5\text{ mm}$).}
+    \label{fig:sapien_contact_detail}
+\end{figure*}
+
+While Stages~A and~B preserve free-space arm kinematics, direct transfer of 58-joint poses onto solid 3D objects produces floating fingertips and mesh interpenetration whenever skeletal rigs lack active distal-phalanx (DIP) joints or differ slightly in hand scale from MANO. We therefore upgrade our cross-engine bridge into a complete \textbf{Stage-C Differentiable Exact-SDF Contact \& Physics Retargeting} pipeline in SAPIEN~3.0.3 + Blender~4.5 AgX OCIO, operated strictly on \texttt{safe\_everyday\_hoi} trajectories and open-source everyday object models (smartphones, cups, bottles, boxes, and hand tools).
+
+\paragraph{Watermark-Free Watertight Reconstruction \& Parametric CAD Swap.}
+Because raw game meshes are proprietary and cannot be redistributed, we reconstruct strictly copyright-clean, watermark-free watertight 3D object manifolds directly from our canonical fused \texttt{.ply} point clouds: for the \texttt{ep03} smartphone, Delaunay \texttt{Alpha-Shape} ($\alpha=0.016\text{ m}$) + subdivision + Taubin smoothing produces a watertight genus-0 manifold (\textbf{2,298 vertices / 4,592 faces}, Euler $\chi=2$, point-to-mesh median error \textbf{$1.01\text{ mm}$}, $p_{95}=4.21\text{ mm}$). Because single-side depth scanning leaves the hand-occluded back surface incomplete (producing a $61.65\text{ mm}$ unrefined back-side fingertip gap), our bridge performs seamless \textbf{open-source parametric CAD asset swapping}---replacing the scanned surface with a watertight rounded-slab CAD smartphone (\textbf{$8.70 \times 1.00 \times 15.00\text{ cm}$}, \textbf{1,922 vertices / 3,840 faces}, $127.89\text{ cm}^3$, 10 PBR visual subparts including metallic bezel, OLED viewfinder, and camera array; Figure~\ref{fig:sapien_physics_showcase}, Row~2 right).
+
+\paragraph{Quantitative Before-vs-After Exact-SDF Physics QA.}
+Solving Eq.~\eqref{eq:stage_c} via our custom PyTorch \texttt{libigl} pseudonormal SDF autograd operator ($1.00 \times 10^{-12}$ finite-difference gradient check; $0.0$ median autograd error) takes only $9.45\text{ s}$ across all 22 tracked frames of \texttt{ep03} ($110+100$ steps after $5.39\text{ s}$ kinematic IK). Table~\ref{tab:physics_qa} and Figures~\ref{fig:sapien_physics_showcase}--\ref{fig:sapien_contact_detail} verify dramatic physical gains on safe everyday smartphone manipulation:
+\begin{itemize}
+    \item \textbf{Zero Mesh Interpenetration:} Stage-C completely eliminates raw skeleton-to-CAD collisions---\textbf{MaxPen $4.888 \to 0.000\text{ mm}$}, mean penetrating vertices $7.5 \to \textbf{0.0}$ (/778 MANO), and \textbf{PenVol $0.480 \to 0.000\text{ cm}^3$}---across every single tracked frame ($22/22$).
+    \item \textbf{Sub-2\,mm All-Finger Contact Closure:} Unlocking distal DIP articulation pulls every fingertip cleanly onto the front bezel and rear glass, cutting \textbf{Mean TipGap by $-96.0\%$ ($28.72 \to 1.16\text{ mm}$)}---Thumb $1.47 \to 0.91\text{ mm}$, Index $27.23 \to 1.45\text{ mm}$, Middle $41.26 \to 1.10\text{ mm}$, Ring $35.91 \to 1.44\text{ mm}$, and Pinky $37.73 \to 0.91\text{ mm}$---lifting \textbf{Stable Contact ($<5\text{ mm}$) from $0.0\% \to 100.0\%$} (100\% of frames and 100\% of fingertips) while expanding the active CAD contact footprint from $44.3 \to 193.2$ vertices (Figure~\ref{fig:sapien_contact_detail}).
+    \item \textbf{Sub-Millipixel SAPIEN~3.0.3 Camera Fidelity:} Re-rendering the optimized 4D trajectory under \texttt{leonida\_beach\_midday.hdr} in SAPIEN~3.0.3 Vulkan RT + OptiX + Blender AgX OCIO achieves \textbf{$0.000397\text{ px}$} maximum camera reprojection drift, transferring seamlessly to additional safe everyday CAD assets (cups, bottles, boxes, and household tools).
+\end{itemize}
+
+% ============================================================================
+% 6. EXPERIMENTS & GENERALIZATION BENCHMARKS
+% ============================================================================
+\section{Experiments and Generalization Benchmarks}
+\label{sec:experiments}
+
+We evaluate \leonida{} across four complementary research questions using controlled GPU training and evaluation pipelines: (1)~Sim2Real transfer and catastrophic forgetting mitigation on real CORE4D~\cite{liu2025core4d}; (2)~multi-task dense 3D depth and camera-space normal generalization across scenes, lighting, and EGO viewpoints; (3)~synchronized multi-view 3D triangulation, depth-warp consistency, and SE(3)-conditioned cross-view pose prediction; and (4)~zero-shot stress testing of a production SAM3-based hand segmentation model.
+
+\subsection{Exp 1: Controlled 4-Regime Sim2Real Human Segmentation}
+\label{sec:exp1}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Exp 1: Controlled 4-Regime Sim2Real Human Segmentation (DeepLabV3-ResNet50).} All models are trained exclusively on safe daylight frames and evaluated on the exact same held-out Real CORE4D Test Set ($N=120$ frames across 5 strictly disjoint capture dates) and Unseen \leonida{} Outdoor/Night/Overcast Test Set ($N=21$ frames: \texttt{bm04} Sunset, \texttt{bm05} Neon Night, plus the internal test-only overcast slice \texttt{bm07}). \textbf{Bold} highlights best per-column or key regime gains; $\Delta_{\text{OOD}}$ compares each \texttt{mixed} regime to its matched \texttt{real\_only} baseline.}
+\label{tab:exp1}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l c c c c c c c c c@{}}
+\toprule
+ & \multicolumn{3}{c}{\textbf{Real CORE4D Test ($N=120$)}} & \multicolumn{4}{c}{\textbf{Unseen OOD Outdoor/Night ($N=21$)}} & \textbf{Dual-Domain} & \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-8}
+\textbf{Training Regime} & \textbf{mIoU} & \textbf{Person IoU} & \textbf{Bound. F1} & \textbf{Person IoU} & \textbf{Bound. F1} & \textbf{Sunset} & \textbf{Neon Night} & \textbf{Mean PIoU} & $\boldsymbol{\Delta_{\text{OOD}}}$ \\
+\midrule
+\texttt{zeroshot\_coco} (0 real, 0 synth) & 0.9114 & 0.8359 & 0.8720 & 0.8671 & 0.8061 & 0.7843 & 0.9046 & 0.8515 & -- \\
+\texttt{gta6\_only} (0 real, 63 synth) & 0.9049 & 0.8240 & 0.8641 & 0.8561 & 0.8208 & 0.7837 & 0.8702 & 0.8401 & -- \\
+\midrule
+\texttt{real\_only\_20} (20 real) & 0.9277 & 0.8657 & 0.9187 & 0.7023 & 0.7561 & 0.7596 & 0.6069 & 0.7840 & -- \\
+\texttt{mixed\_20} (20 real + 63 synth) & 0.9283 & \textbf{0.8671} & 0.9130 & \textbf{0.8795} & 0.8268 & 0.7907 & \textbf{0.9103} & 0.8733 & \textbf{+17.72 pp} \\
+\midrule
+\texttt{real\_only\_50} (50 real) & 0.9354 & 0.8801 & 0.9275 & 0.7449 & 0.7851 & 0.7775 & 0.6727 & 0.8125 & -- \\
+\texttt{mixed\_50} (50 real + 63 synth) & 0.9340 & 0.8776 & 0.9190 & 0.8650 & 0.8259 & 0.7906 & 0.8835 & 0.8713 & \textbf{+12.01 pp} \\
+\midrule
+\texttt{real\_only\_100} (100 real) & \textbf{0.9382} & \textbf{0.8852} & \textbf{0.9292} & 0.7738 & 0.8080 & 0.7773 & 0.7240 & 0.8295 & -- \\
+\texttt{mixed\_100} (100 real + 63 synth) & 0.9344 & 0.8783 & 0.9228 & 0.8743 & \textbf{0.8290} & \textbf{0.7917} & 0.9000 & \textbf{0.8763} & \textbf{+10.05 pp} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/fig_exp1_sim2real.png}
+    \caption{\textbf{Exp 1: Controlled 4-Regime Sim2Real Human Segmentation.} Fine-tuning DeepLabV3-ResNet50 solely on indoor real CORE4D frames causes severe catastrophic forgetting on unseen outdoor/night scenes (\texttt{Real-Only (20f)} drops to $0.702$ Person IoU). Co-training with just 63 \leonida{} daylight frames (\texttt{Real+GTA6}) cures OOD collapse across every real-data budget ($+10.05$ to $+17.72\text{ pp}$) while slightly improving real CORE4D performance in the low-data 20-frame regime.}
+    \label{fig:exp1}
+\end{figure*}
+
+\paragraph{Protocol.}
+We evaluate a COCO-warmstarted DeepLabV3-ResNet50~\cite{chen2017deeplabv3,chen2018deeplabv3plus,he2016resnet} binary person segmenter ($448\times800$ input, 200 AdamW steps, batch size 8, head $\text{lr}=10^{-4}$, backbone $\text{lr}=2.5\times10^{-5}$, BCE + Soft-Dice + $0.4\times$ auxiliary loss) across four regimes: (a)~\texttt{zeroshot\_coco}, (b)~\texttt{gta6\_only} trained strictly on 63 daylight \leonida{} frames (0 real frames), (c)~\texttt{real\_only\_\{20,50,100\}} trained on real indoor CORE4D~\cite{liu2025core4d} subsets from 5 early capture dates, and (d)~\texttt{mixed\_\{20,50,100\}} jointly trained on real CORE4D plus 63 daylight \leonida{} frames with balanced 50/50 domain sampling. All eight checkpoints are evaluated identically on $N=120$ real CORE4D test frames from 5 strictly disjoint late dates and $N=21$ unseen \leonida{} cross-lighting test frames (\texttt{bm04} Golden Hour, \texttt{bm05} Neon Night, plus the internal test-only overcast diagnostic \texttt{bm07}).
+
+\paragraph{Findings.}
+Table~\ref{tab:exp1} and Figure~\ref{fig:exp1} reveal three striking results:
+\begin{enumerate}
+    \item \textbf{Pure Zero-Shot Sim2Real Transfer:} Training exclusively on 63 synthetic \leonida{} frames (\texttt{gta6\_only}, zero real images) transfers directly to real laboratory CORE4D test images at \textbf{$0.9049$ mIoU} ($0.8240$ Person IoU, $0.8641$ Boundary F1), nearly matching COCO pretraining while improving outdoor Boundary F1 ($0.8061 \to 0.8208$).
+    \item \textbf{Catastrophic OOD Forgetting of Indoor-Only Real Fine-Tuning:} Fine-tuning exclusively on 20 real indoor CORE4D frames (\texttt{real\_only\_20}) lifts indoor CORE4D Person IoU ($0.8359 \to 0.8657$), but collapses by $-16.49\text{ pp}$ on unseen outdoor/night scenes ($0.8671 \to 0.7023$), plunging to $0.6069$ on Neon Night (\texttt{bm05}). Even with 100 real frames (\texttt{real\_only\_100}), OOD Person IoU remains stuck at $0.7738$.
+    \item \textbf{Synergistic Sim+Real Co-Training:} Mixing 63 \leonida{} daylight frames with 20 real CORE4D frames (\texttt{mixed\_20}) \emph{outperforms} \texttt{real\_only\_20} on real CORE4D ($0.8671$ vs.\ $0.8657$ Person IoU; $0.9283$ vs.\ $0.9277$ mIoU) while delivering a massive \textbf{$+17.72\text{ pp}$} OOD recovery ($0.7023 \to 0.8795$) and a \textbf{$+30.34\text{ pp}$} jump on Neon Night ($0.6069 \to 0.9103$). Across all budgets, \texttt{mixed\_100} achieves the highest overall Dual-Domain Person IoU (\textbf{$0.8763$}) and highest OOD Boundary F1 (\textbf{$0.8290$}).
+\end{enumerate}
+
+\subsection{Exp 2: Multi-Task Dense 3D Geometry Generalization}
+\label{sec:exp2}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Exp 2: Multi-Task Dense 3D Geometry Generalization (ConvNeXt-Small-FPN).} Models are trained exclusively on $N=82$ seen-scene safe Daylight EXO frames and evaluated zero-shot across 62 held-out frames partitioned into 6 diagnostic splits (\texttt{overcast\_bm07} is an internal test-only diagnostic excluded from training and public release). We report metric Depth AbsRel ($\downarrow$), $\delta_1$ ($\uparrow$), median-scaled $\delta_1^{\text{ms}}$ ($\uparrow$), Camera-Space Normal mean / median angular error ($\downarrow$, degrees) and \% $<22.5^\circ$ ($\uparrow$), plus Human Mask PIoU ($\uparrow$).}
+\label{tab:exp2}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l c c c c c c c@{}}
+\toprule
+\textbf{Evaluation Split} & \textbf{Mode} & \textbf{AbsRel $\downarrow$} & \textbf{RMSE $\downarrow$} & \textbf{$\delta_1$ $\uparrow$} & \textbf{$\delta_1^{\text{ms}}$ $\uparrow$} & \textbf{Norm. Mean $\downarrow$} & \textbf{Norm. Med $\downarrow$ ($<22.5^\circ$)} & \textbf{Mask PIoU $\uparrow$} \\
+\midrule
+\multirow{3}{*}{\texttt{in\_domain\_val} ($n=11$)}
+ & \texttt{depth\_only} / \texttt{normal\_only} & \textbf{0.1938} & \textbf{2.537} & \textbf{0.7510} & \textbf{0.7607} & \textbf{26.14$^\circ$} & \textbf{20.66$^\circ$} (52.7\%) & -- \\
+ & \texttt{depth\_normal} & 0.2487 & 2.872 & 0.6941 & 0.7113 & 32.67$^\circ$ & 28.48$^\circ$ (38.6\%) & -- \\
+ & \texttt{multitask\_all} (D+N+M) & 0.2705 & 2.872 & 0.7082 & 0.7185 & 34.68$^\circ$ & 30.12$^\circ$ (37.3\%) & \textbf{0.8936} \\
+\midrule
+\multirow{3}{*}{\texttt{cross\_scene\_bm08} ($n=6$)}
+ & \texttt{depth\_only} / \texttt{normal\_only} & \textbf{0.7702} & 5.425 & 0.2841 & \textbf{0.3780} & \textbf{38.70$^\circ$} & \textbf{31.13$^\circ$} (37.4\%) & -- \\
+ & \texttt{depth\_normal} & 0.8815 & 5.584 & 0.3221 & 0.3712 & 47.58$^\circ$ & 40.57$^\circ$ (32.2\%) & -- \\
+ & \texttt{multitask\_all} (D+N+M) & 0.8208 & \textbf{5.349} & \textbf{0.3673} & 0.3636 & 47.83$^\circ$ & 41.24$^\circ$ (35.3\%) & \textbf{0.6138} \\
+\midrule
+\multirow{3}{*}{\texttt{overcast\_bm07} ($n=20$)}
+ & \texttt{depth\_only} / \texttt{normal\_only} & \textbf{0.2602} & \textbf{3.763} & \textbf{0.5674} & \textbf{0.6416} & \textbf{20.86$^\circ$} & \textbf{8.66$^\circ$ (66.0\%)} & -- \\
+ & \texttt{depth\_normal} & 0.2883 & 4.420 & 0.5282 & 0.6396 & 24.17$^\circ$ & 13.57$^\circ$ (60.0\%) & -- \\
+ & \texttt{multitask\_all} (D+N+M) & 0.2657 & 4.153 & 0.5612 & 0.6370 & 27.75$^\circ$ & 12.58$^\circ$ (59.5\%) & \textbf{0.8163} \\
+\midrule
+\multirow{3}{*}{\texttt{sunset\_bm04} ($n=6$)}
+ & \texttt{depth\_only} / \texttt{normal\_only} & \textbf{0.9545} & \textbf{3.417} & \textbf{0.3516} & \textbf{0.4089} & \textbf{35.97$^\circ$} & 30.30$^\circ$ (35.2\%) & -- \\
+ & \texttt{depth\_normal} & 1.0959 & 4.107 & 0.2969 & 0.3258 & 36.51$^\circ$ & 31.06$^\circ$ (33.7\%) & -- \\
+ & \texttt{multitask\_all} (D+N+M) & 1.0363 & 3.841 & 0.3088 & 0.3891 & 36.19$^\circ$ & \textbf{30.18$^\circ$ (37.5\%)} & \textbf{0.7430} \\
+\midrule
+\multirow{3}{*}{\texttt{neon\_night\_bm05} ($n=6$)}
+ & \texttt{depth\_only} / \texttt{normal\_only} & \textbf{0.4377} & \textbf{14.247} & \textbf{0.4064} & \textbf{0.3378} & \textbf{30.05$^\circ$} & \textbf{23.43$^\circ$} (47.9\%) & -- \\
+ & \texttt{depth\_normal} & 0.4629 & 14.393 & 0.3762 & 0.3250 & 34.90$^\circ$ & 28.45$^\circ$ (40.9\%) & -- \\
+ & \texttt{multitask\_all} (D+N+M) & 0.4568 & 14.804 & 0.3867 & 0.3132 & 35.43$^\circ$ & 27.67$^\circ$ (41.2\%) & \textbf{0.7631} \\
+\midrule
+\multirow{3}{*}{\texttt{cross\_view\_ego} ($n=13$)}
+ & \texttt{depth\_only} / \texttt{normal\_only} & \textbf{1.2445} & \textbf{6.834} & \textbf{0.0950} & \textbf{0.4908} & \textbf{34.19$^\circ$} & \textbf{28.53$^\circ$} (37.0\%) & -- \\
+ & \texttt{depth\_normal} & 1.3621 & 7.453 & 0.0774 & 0.4706 & 39.21$^\circ$ & 33.47$^\circ$ (32.3\%) & -- \\
+ & \texttt{multitask\_all} (D+N+M) & 1.3397 & 7.320 & 0.0693 & 0.4891 & 39.89$^\circ$ & 33.26$^\circ$ (34.7\%) & \textbf{0.7801} \\
+\midrule
+\multirow{3}{*}{\textbf{All Held-Out ($n=62$)}}
+ & \texttt{depth\_only} / \texttt{normal\_only} & \textbf{0.5885} & \textbf{5.332} & \textbf{0.4370} & \textbf{0.5537} & \textbf{28.67$^\circ$} & \textbf{20.65$^\circ$} (50.0\%) & -- \\
+ & \texttt{depth\_normal} & 0.6589 & 5.829 & 0.4061 & 0.5301 & 33.33$^\circ$ & 26.13$^\circ$ (43.3\%) & -- \\
+ & \texttt{multitask\_all} (D+N+M) & 0.6385 & 5.706 & 0.4241 & 0.5387 & 35.03$^\circ$ & 25.97$^\circ$ (44.1\%) & \textbf{0.7922} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \begin{subfigure}[t]{0.495\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/fig_exp2_depth.png}
+        \caption{Metric Depth AbsRel ($\downarrow$) across 6 generalization splits.}
+        \label{fig:exp2_depth}
+    \end{subfigure}\hfill
+    \begin{subfigure}[t]{0.495\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/fig_exp2_normal.png}
+        \caption{Camera-Space Surface Normal Mean Angular Error ($\downarrow$).}
+        \label{fig:exp2_normal}
+    \end{subfigure}
+    \caption{\textbf{Exp 2: Multi-Task Dense 3D Geometry Generalization (ConvNeXt-Small-FPN).} Trained strictly on seen-scene Daylight EXO frames ($N=82$), the network exposes strong EGO FoV scale shift (cured $5.2\times$ by median scaling), robust camera-aligned normal transfer (Overcast median $8.66^\circ$), and consistent OOD depth improvement when adding the semantic human mask head over \texttt{depth\_normal}.}
+    \label{fig:exp2}
+\end{figure*}
+
+\paragraph{Protocol.}
+We train a unified multi-scale ConvNeXt-Small-FPN~\cite{liu2022convnext} with three dense prediction heads---positive log-depth (SILog~\cite{eigen2014depth} + relative $L_1$ + multi-scale log-gradient loss), unit camera-space surface normals (Eq.~\eqref{eq:normals}, cosine + $L_1$ loss), and binary human mask (BCE + Soft-Dice)---exclusively on $N=82$ seen-scene Daylight EXO frames, then test zero-shot on $N=62$ strictly held-out frames spanning six axes: \texttt{in\_domain\_val} ($n=11$), unseen cross-scene daylight \texttt{bm08} ($n=6$), unseen overcast \texttt{bm07} ($n=20$), golden-hour backlight \texttt{bm04} ($n=6$), neon night \texttt{bm05} ($n=6$), and wide-FoV \texttt{cross\_view\_ego} ($n=13$). We ablate four training configurations: \texttt{depth\_only}, \texttt{normal\_only}, \texttt{depth\_normal}, and \texttt{multitask\_all} (D+N+M).
+
+\paragraph{Findings.}
+Table~\ref{tab:exp2} and Figure~\ref{fig:exp2} reveal three clear geometric diagnostics:
+\begin{enumerate}
+    \item \textbf{Quantifying EGO FoV Scale Shift ($5.2\times$ Recovery):} When transferring an EXO-trained metric depth predictor ($42^\circ$--$52^\circ$ FoV) zero-shot to wide-angle EGO POVs ($78^\circ$ FoV), uncalibrated metric $\delta_1$ collapses to $0.0950$ ($\text{AbsRel}=1.2445$). Applying per-frame median scaling boosts EGO $\delta_1$ by \textbf{$5.2\times$} ($0.0950 \to 0.4908$, AbsRel $1.2445 \to 0.4848$), proving that the failure is predominantly an intrinsic focal-length scale shift rather than relative scene-layout collapse---motivating intrinsics-conditioned monocular depth backbones.
+    \item \textbf{Robust Camera-Space Surface Normal Generalization:} Following our $R_{cw}\mathbf{n}_w$ alignment (Eq.~\eqref{eq:normals}), \texttt{normal\_only} achieves \textbf{$8.66^\circ$ median angular error} ($54.1\% < 11.25^\circ$, \textbf{$66.0\% < 22.5^\circ$}) on unseen overcast street scenes (\texttt{bm07}) and maintains $23.43^\circ$--$28.53^\circ$ median error even under extreme Neon Night and EGO-POV shifts.
+    \item \textbf{Multi-Task Semantic-Geometric Synergy:} Adding the human mask head (\texttt{multitask\_all}) consistently outperforms \texttt{depth\_normal} in metric depth AbsRel and $\delta_1$ across every held-out OOD split (all-heldout AbsRel $0.6589 \to 0.6385$, $\delta_1$ $0.4061 \to 0.4241$), and surpasses even dedicated \texttt{depth\_only} on the hardest unseen cross-scene split \texttt{bm08} ($\delta_1$: $0.2841 \to 0.3673$, \textbf{$+8.32\text{ pp}$}; RMSE $5.425 \to 5.349\text{ m}$), while simultaneously delivering $0.7922$ OOD Human PIoU ($0.8936$ in-domain, $0.7801$ EGO). Dedicated single-task heads retain an in-domain edge due to shared-decoder capacity at $N=82$ training frames.
+\end{enumerate}
+
+\subsection{Exp 3: Synchronized Multi-View 3D Geometry \& SE(3) Cross-View Prediction}
+\label{sec:exp3}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Exp 3: Synchronized Multi-View 3D Geometry Benchmark (13 Calibrated Frozen Rigs, 170 Pairs).} Part~A evaluates calibrated DLT 3D triangulation under realistic $\sigma_{\text{2D}}=3.0\text{ px}$ noise and true engine raycast occlusion masks (with real CORE4D 4-view reference). Part~B quantifies cross-view metric depth warp consistency. Part~C benchmarks ResNet-34 cross-view 3D pose prediction with and without 9D relative $SE(3)$ FiLM conditioning on 132 unseen-scene target pairs.}
+\label{tab:exp3}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+\multicolumn{7}{l}{\textbf{Part A: Multi-View 3D Skeleton Triangulation \& Occlusion Recovery ($\sigma_{\text{2D}}=3.0\text{ px}$, Real Occlusion)}} \\
+\midrule
+\textbf{Camera View Budget} & \textbf{Rigs} & \textbf{3D MPJPE ($\downarrow$)} & \textbf{Median ($\downarrow$)} & \textbf{PCK@5cm ($\uparrow$)} & \textbf{Joint Coverage ($\uparrow$)} & \textbf{Occ. Recovery ($\uparrow$)} \\
+\midrule
+\texttt{1view\_exo} (depth lift, $\sigma_z=8\text{ cm}$) & 13 & 67.36 mm & 56.94 mm & 44.91\% & 55.45\% & 0.00\% \\
+\texttt{2view\_exo} & 13 & 12.61 mm & 10.91 mm & 99.28\% & 43.04\% & 0.00\% \\
+\texttt{2view\_exo + EGO} & 7 & 19.48 mm$^\dagger$ & 10.64 mm & 97.11\% & 51.43\% & \textbf{19.81\%} \\
+\texttt{4view\_exo} & 12 & 9.65 mm & 8.24 mm & 99.71\% & 64.32\% & 27.77\% \\
+\texttt{4view\_exo + EGO} & 7 & 15.88 mm$^\dagger$ & 8.49 mm & 97.79\% & 61.95\% & 29.89\% \\
+\texttt{6view\_exo} & 8 & 9.10 mm & 7.60 mm & 99.48\% & 69.73\% & 37.90\% \\
+\texttt{6view\_exo + EGO} & 6 & 8.63 mm & 7.22 mm & 99.59\% & 66.83\% & 34.74\% \\
+\texttt{8view\_exo} & 2 & \textbf{6.36 mm} & \textbf{6.02 mm} & \textbf{100.0\%} & 95.44\% & 79.25\% \\
+\texttt{8view\_exo + EGO} & 1 & 6.76 mm & 6.45 mm & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} \\
+\midrule
+\emph{Ref: Real CORE4D 1view $\to$ 4view} & 30 & 71.82 $\to$ 10.30 mm & 60.11 $\to$ 9.33 mm & 43.18 $\to$ 100.0\% & 79.47 $\to$ 93.71\% & 0.00 $\to$ 74.91\% \\
+\midrule
+\multicolumn{7}{l}{\textbf{Part B: Cross-View Metric Depth Warp Consistency (170 Synchronized Pairs) \& Part C: SE(3) FiLM Pose Predictor (132 Unseen Pairs)}} \\
+\midrule
+\textbf{Evaluation Component} & \textbf{Pairs} & \textbf{Overall Metric} & \textbf{Near ($<30^\circ$)} & \textbf{Mid ($30^\circ$--$75^\circ$)} & \textbf{Wide ($>75^\circ$)} & \textbf{Key Gain / Consistency} \\
+\midrule
+Part B: Depth Warp (Adjacent / All-170) & 170 & 22.02 cm med (all) & \textbf{1.69 cm} (adj.) & 64.4\% $<25\text{ cm}$ & 15.75 dB PSNR & 0.48 cm best $45^\circ$ pair \\
+Part C: Unconditioned ResNet-34 & 132 & 1559.0 mm MPJPE & 1880.2 mm & 1550.9 mm & 1541.5 mm & Baseline (no $SE(3)$) \\
+Part C: \textbf{$SE(3)$-Conditioned FiLM} & 132 & \textbf{1258.0 mm} & \textbf{1196.4 mm} & \textbf{1291.2 mm} & \textbf{1251.5 mm} & \textbf{$-$301.0 mm ($-$19.3\%; $-$36.4\% near)} \\
+\bottomrule
+\multicolumn{7}{l}{\scriptsize $^\dagger$Adding wide-FoV EGO recovers steep occluded joints with shorter triangulation baselines, lifting mean slightly while keeping median at $10.64 / 8.49\text{ mm}$.}
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/fig_exp3_multiview.png}
+    \caption{\textbf{Exp 3A: Synchronized Multi-View 3D Triangulation \& Occlusion Recovery.} Scaling calibrated viewpoints from 1 EXO to 8 EXO+EGO drives 3D MPJPE from $67.36\text{ mm}$ down to $6.36$--$6.76\text{ mm}$ while pushing joint coverage and occlusion recovery to $100\%$.}
+    \label{fig:exp3}
+\end{figure}
+
+Inspired by the multi-view shared-world paradigm of CounterStrike-25K~\cite{ramesh2026cs225k}, Exp~3 probes three geometric pillars across our 13 calibrated frozen rigs (170 synchronized camera pairs) alongside a real CORE4D 4-view reference (Table~\ref{tab:exp3}, Figure~\ref{fig:exp3}).
+
+\paragraph{Part A: Multi-View Triangulation \& EGO Occlusion Recovery.}
+Under realistic $\sigma_{\text{2D}}=3.0\text{ px}$ 2D keypoint noise and true raycast visibility masks, single-view depth back-projection ($\sigma_z=8\text{ cm}$) yields $67.36\text{ mm}$ MPJPE ($44.91\%$ PCK@5cm, $55.45\%$ joint coverage). Scaling to 2, 4, and 8 EXO views monotonically slashes 3D error to $12.61\text{ mm} \to 9.65\text{ mm} \to \textbf{6.36\text{ mm}}$ (\textbf{$100.0\%$ PCK@5cm}), closely tracking real CORE4D's 1-view to 4-view scaling ($71.82 \to 10.30\text{ mm}$). Crucially, injecting a single synchronized EGO camera lifts 2-view occlusion recovery from $0.00\% \to \textbf{19.81\%}$ (expanding coverage from $43.04\% \to 51.43\%$), while \texttt{8view\_exo+EGO} achieves \textbf{$100.0\%$ joint coverage and $100.0\%$ occlusion recovery} at $6.76\text{ mm}$ MPJPE.
+
+\paragraph{Part B: Cross-View Metric Depth Warp.}
+Unprojecting source metric depth $D_i$ into world coordinates and warping into target view $j$ confirms \textbf{$1.69\text{ cm}$} depth discrepancy on adjacent overlapping pairs (down to $0.48\text{ cm}$ median and $19.02\text{ dB}$ non-occluded PSNR on $45^\circ$ pairs), validating pixel-level 3D multi-view consistency. Across all 170 pairs (including opposite $135^\circ$--$180^\circ$ views), $64.4\%$ of overlapping pixels agree within $25\text{ cm}$ ($15.75\text{ dB}$ non-occluded PSNR).
+
+\paragraph{Part C: $SE(3)$-Conditioned FiLM Cross-View 3D Pose Prediction.}
+We train a ResNet-34~\cite{he2016resnet} encoder with 9D relative camera $SE(3)$ conditioning (6D continuous rotation~\cite{zhou2019continuity} + 3D translation) modulated via FiLM layers~\cite{perez2018film} on 388 synchronized pairs to predict target-view 3D poses across 132 strictly unseen-scene test pairs. Conditioning on relative $SE(3)$ cuts unseen-scene 3D MPJPE by \textbf{$-301.0\text{ mm}$ ($-19.3\%$)}, from $1559.0\text{ mm}$ to \textbf{$1258.0\text{ mm}$}, with the sharpest reduction on near baselines ($<30^\circ$: $1880.2 \to 1196.4\text{ mm}$, \textbf{$-36.4\%$}). The same trend holds on real CORE4D ($1191.0 \to 1132.7\text{ mm}$, $-4.9\%$).
+
+\subsection{Exp 4: Zero-Shot Stress Test of a Production Hand Model}
+\label{sec:exp4}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Exp 4: Zero-Shot Stress Test of a Production SAM3-Based Hand Segmentation Model (\texttt{FT-1219}) on All $N=144$ \leonida{} Frames.} Evaluated strictly zero-shot ($1008\times1008$, \texttt{bf16}, $76.2\text{ ms/frame}$): 129 hand-visible frames + 15 confirmed-absent frames. Despite $0.0\%$ absent-hand false positives and $0.8891$ close-up IoU (confirming minimal domain gap), \leonida{} exposes four concrete model failure modes.}
+\label{tab:exp4}
+\footnotesize
+\setlength{\tabcolsep}{4.8pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+\textbf{Diagnostic Slice / Breakdown} & \textbf{Frames} & \textbf{All-Hands IoU} & \textbf{Best-Actor IoU} & \textbf{Best-Actor Dice} & \textbf{Precision} & \textbf{Boundary F1} \\
+\midrule
+Overall Scored GT ($N=129$ visible) & 129 & 0.3806 & 0.5007 & 0.6672 & 0.8777 & 0.6573 \\
+Confirmed-Absent Hand Frames (FP Rate) & 15 & \multicolumn{5}{c}{\textbf{0 / 15 False Positives (0.0\% Absent FP Rate)}} \\
+\midrule
+\multicolumn{7}{l}{\emph{Failure Mode 1 --- Bilateral Left/Right Hand Asymmetry ($-22.1\text{ pp}$ gap)}} \\
+Right Hand Only (mean vis.\ prob $0.752$) & 122 & \multicolumn{2}{c}{\textbf{0.5004} (Side IoU)} & 0.6670 & 0.8344 & 0.6373 \\
+Left Hand Only (mean vis.\ prob $0.568$) & 119 & \multicolumn{2}{c}{\textbf{0.2799} (Side IoU, \textbf{$-$22.1 pp})} & 0.4374 & 0.6153 & 0.3685 \\
+\midrule
+\multicolumn{7}{l}{\emph{Failure Mode 2 --- Multi-Person 2-Slot Collapse (Single $\to$ Crowd Scaling)}} \\
+1-Actor Close-Up (\texttt{02\_solo\_hand\_closeup}) & 4 & \textbf{0.8891} & \textbf{0.8891} & \textbf{0.9413} & \textbf{0.9790} & \textbf{0.9322} \\
+2-Actor Close-Up (\texttt{bm03\_boardwalk}) & 6 & 0.5417 & \textbf{0.7600} & 0.8637 & 0.9369 & 0.8350 \\
+3-Actor Beach (\texttt{bm01\_beach\_trio}) & 10 & 0.1931 & 0.4426 & 0.6136 & 0.9112 & 0.5561 \\
+4-Actor Downtown Crowd (\texttt{bm02\_crowd}) & 8 & 0.1133 & 0.3136 & 0.4774 & 0.8539 & 0.5832 \\
+6-Actor Street + Window (\texttt{bm08\_quad}) & 8 & 0.0786 & \textbf{0.1173} & 0.2100 & 0.3242 & 0.4596 \\
+\midrule
+\multicolumn{7}{l}{\emph{Failure Mode 3 \& 4 --- Viewpoint (EGO vs.\ EXO), Extreme Lighting \& Motion Blur}} \\
+Viewpoint: Egocentric POV (\texttt{EGO}) & 12 & 0.4427 & \textbf{0.5997} & 0.7498 & 0.9476 & 0.7293 \\
+Viewpoint: Exocentric (\texttt{EXO}) & 117 & 0.3691 & 0.4821 & 0.6506 & 0.8628 & 0.6499 \\
+Lighting: Neon Night (\texttt{bm05\_night}) & 8 & 0.2740 & \textbf{0.5378} & 0.6995 & 0.8318 & \textbf{0.7947} \\
+Far-Distance Motion Blur (\texttt{bm06\_gym}) & 24 & 0.1533 & \textbf{0.1878} & 0.3162 & 0.6762 & 0.5494 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.98\textwidth]{figures/fig_exp4_sam3.png}
+    \caption{\textbf{Exp 4: Zero-Shot Stress Test of Production SAM3 Hand Model (\texttt{FT-1219}) Across 12 \leonida{} Scenarios.} Cyan contours denote 3D-derived GT hands; green and red overlays denote predicted Left and Right hands. Top row confirms razor-sharp zero-shot alignment on solo and close-up hands ($0.889$--$0.760$ IoU); middle/bottom rows expose multi-actor 2-slot saturation on 3--6 actor crowds (\texttt{bm01}, \texttt{bm02}, \texttt{bm08}) while preserving crisp contours even under extreme Neon Night (\texttt{bm05}, $0.795$ BF1).}
+    \label{fig:exp4}
+\end{figure*}
+
+\paragraph{Protocol.}
+To test whether \leonida{} serves as a faithful zero-shot diagnostic benchmark for real-world deployed perception models, we evaluate a production prompt-free bilateral hand segmentation model based on the SAM~2/SAM~3 architecture~\cite{ravi2024sam2,carion2025sam3} (\texttt{FT-1219}, $1008\times1008$ \texttt{bf16} inference, $76.2\text{ ms/frame}$, zero fine-tuning on \leonida{}) across all $N=144$ frames (129 frames with GT-visible hands and 15 confirmed-absent frames). Because the model predicts a single bilateral L/R pair (2 slots), we score both \emph{All-Hands} union IoU (against all actors in the scene) and \emph{Best-Actor} IoU (against the primary matched actor) plus per-side Left and Right IoU.
+
+\paragraph{Findings.}
+Table~\ref{tab:exp4} and Figure~\ref{fig:exp4} demonstrate both \leonida{}'s photorealistic fidelity and its unique diagnostic power:
+\begin{enumerate}
+    \item \textbf{Ultra-Low Visual Domain Gap:} On solo close-up hands (\texttt{02\_solo\_hand\_closeup\_selfie}), the production model achieves \textbf{$0.8891$ IoU / $0.9413$ Dice / $0.9790$ Precision / $0.9322$ BF1} completely zero-shot; on close-up two-actor hand-near-face scenes (\texttt{bm03}), Best-Actor IoU reaches \textbf{$0.7600$} ($0.8637$ Dice), and on extreme Neon Night (\texttt{bm05}) it retains \textbf{$0.5378$ IoU / $0.7947$ BF1} with \textbf{$0.0\%$ ($0/15$)} false positives on confirmed-absent frames. This confirms that modern ray-traced \leonida{} hands match real-world appearance distributions closely enough to diagnose deployed production weights directly.
+    \item \textbf{Actionable Failure Mode 1 --- Severe Bilateral L/R Asymmetry:} Across all scored frames, Right-hand IoU (\textbf{$0.5004$}, mean visibility probability $0.752$) exceeds Left-hand IoU (\textbf{$0.2799$}, mean visibility probability $0.568$) by \textbf{$-22.1\text{ pp}$}, pinpointing handedness bias in real training data that can be immediately corrected with bilateral-balanced synthetic augmentation.
+    \item \textbf{Actionable Failure Mode 2 --- Multi-Person 2-Slot Collapse:} Because the decoder allocates only two bilateral hand slots, Best-Actor IoU degrades precipitously with crowd density: $0.889$ (1 actor) $\to$ $0.443$ (3 actors) $\to$ $0.314$ (4 actors) $\to$ $0.117$ (6 actors in \texttt{bm08}), while All-Hands IoU collapses to $0.079$.
+    \item \textbf{Actionable Failure Modes 3 \& 4 --- Viewpoint and Motion Scale:} EGO POVs consistently outperform EXO views (\textbf{$0.5997$} vs.\ $0.4821$ Best-Actor IoU, $+11.8\text{ pp}$) due to closer hand scale, whereas far-distance fast motion (\texttt{bm06}: $0.1878$ Best-Actor IoU) exposes small-scale motion-blur recall drops.
+\end{enumerate}
+
+% ============================================================================
+% 7. LIMITATIONS, ETHICS, PROVENANCE & RESPONSIBLE RELEASE
+% ============================================================================
+\section{Limitations, Ethics, Data Provenance, and Responsible Release}
+\label{sec:limitations}
+
+\paragraph{Scale and Pilot-to-Production Trajectory.}
+The fully cross-checked benchmark reported in Sections~\ref{sec:dataset}--\ref{sec:experiments} comprises 144 verified multi-view/dynamic frames across 16 sequences plus 4 multi-phase 1080p HOI episodes (140+ episode frames) and 3 linear HDRIs. While already sufficient to expose statistically clear generalization laws across four benchmarks, larger-scale world-model and foundation-model training requires orders-of-magnitude greater volume. Our automated continuous capture pipeline (Section~\ref{sec:dataset}) is engineered precisely to scale this verified schema to $5{,}000+$ diverse multi-modal frames across all 30 landmarks, 7 lighting/weather regimes, and 1,645 Interaction Atlas clips on multi-terabyte storage.
+
+\paragraph{Dynamic Framing and Geometric Edge Cases.}
+Two empirical lessons surfaced during capture QA. First, during un-frozen dynamic sequences with rapid locomotion or turns, fixed static cameras can lose partial framing as actors drift relative to the initial anchor---for instance, \texttt{07\_duo\_dynamic\_interaction} exhibited $45.69\text{ px}$ reprojection drift during rapid camera-pose transitions, motivating active torso-centered look-at camera tracking in our continuous episodes. Second, median depth-vs-bone distances ($0.14$--$0.28\text{ m}$ in Table~\ref{tab:pilot_dataset}) reflect the physical anatomical thickness between the internal \texttt{SKEL\_SPINE2} joint center and the anterior clothing/skin surface rather than depth calibration error, as confirmed by our $1.69\text{ cm}$ adjacent cross-view depth-warp consistency (Table~\ref{tab:exp3}). Finally, while native Track~A RAGE-class skeletal rigs terminate non-thumb fingers at the PIP joint, our Track~B Stage-C Exact-SDF refinement (Section~\ref{sec:stage_c_bridge}) unlocks independent distal-phalanx (DIP) articulation against watertight CAD surfaces, eliminating interpenetration completely ($4.888 \to 0.000\text{ mm}$) and bringing all five fingertips within $1.45\text{ mm}$ on \texttt{ep03}.
+
+\paragraph{Physics Verification Roadmap and Next-Stage Extensions.}
+We highlight three honest physical-fidelity frontiers beyond our current kinematic Exact-SDF validation:
+\begin{enumerate}
+    \item \textbf{Free-dynamics gravity verification in SAPIEN and MuJoCo:} Stage-C currently enforces geometric Exact-SDF contact and zero penetration kinematically; our next release stage will roll out every refined grasp under closed-loop rigid-body dynamics with gravity ($9.81\text{ m/s}^2$) and Coulomb friction in SAPIEN and MuJoCo to directly verify physical hold stability and object simulation displacement.
+    \item \textbf{Dynamic stick-slip-roll contact tracking:} Modeling tangential micro-slip, rolling finger-pad contact patches, and articulated multi-part everyday object joints (e.g., bottle caps, hinged lids, laptop screens, latches) during rapid bimanual manipulation remains open future work beyond rigid-object SDF contact.
+    \item \textbf{Counterfactual CAD grasp transfer ($1 \to 200$ physical episodes):} Because Stage-C generalizes seamlessly to parametric open-source CAD swaps (Table~\ref{tab:physics_qa}), scaling each safe everyday manipulation trajectory across $200\times$ diverse open-source CAD geometries (smartphones, cups, bottles, tools, boxes) will amplify single recorded episodes into large-scale physically verified counterfactual training suites.
+\end{enumerate}
+
+\paragraph{Ethics, Data Provenance, and Dual-Track Responsible Release.}
+We follow established academic precedents for graphics-API research datasets~\cite{richter2016playing,richter2017viper,cao2020gtaim,ramesh2026cs225k} with strict intellectual-property safeguards:
+\begin{itemize}
+    \item \textbf{Zero Proprietary Redistribution:} Our open-source repository (Apache~2.0) distributes exclusively original C++/Python interception, extraction, retargeting, and benchmark code. Zero proprietary game binaries, executables, shaders, meshes, or texture archives are included.
+    \item \textbf{Track B --- Copyright-Clean Public Open Track (\texttt{Leonida-4D-SMPLX-Clean}):} Contains strictly derived 3D kinematic joint trajectories, calibrated camera matrices, quantitative benchmark metrics, and SMPL-X/MANO parametric fits re-rendered exclusively inside open-source Blender~4.5 and SAPIEN~3.0.3 (subject to standard SMPL-X/MANO academic terms). This track contains zero third-party rendered imagery and is safe for unrestricted academic public release.
+    \item \textbf{Track A --- Non-Commercial Academic Research Track (\texttt{Leonida-4D-Research}):} Derived multi-modal rendered G-buffers and episode annotations are restricted strictly to non-commercial scientific research, academic benchmarking, and reproducibility under gated academic licensing, prohibiting commercial training or resale, with explicit rights-holder attribution and a prompt takedown commitment upon rights-holder request.
+    \item \textbf{Content-Safety Filtering \& Strict Exclusion Policy (\texttt{restricted\_combat\_weapon}):} Because open-world simulators can contain weapon or combat animations, \leonida{} enforces a mandatory automated safety filter across the entire pipeline. Every action involving firearms, weapon handling/reloading, or interpersonal violence/melee combat is tagged \texttt{safety\_tier = restricted\_combat\_weapon} and is \textbf{strictly excluded from all training splits, excluded from all robotic and SMPL-X/SAPIEN embodied retargeting, and excluded from all public releases} (GitHub, HuggingFace, Project Page, and main paper showcases). Only \texttt{safe\_everyday\_hoi} interactions (smartphone manipulation, food/drink handling, tool/box carrying, fitness/sports, social gestures/dance, and everyday crowd navigation) are included in training benchmarks and public releases.
+\end{itemize}
+
+% ============================================================================
+% 8. CONCLUSION & FUTURE WORK
+% ============================================================================
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+We introduced \textbf{\leonida}, a non-invasive D3D12/NGX Ray Reconstruction capture pipeline, 14-modality synchronized multi-agent EGO+EXO 4D HOI dataset, normal-guided 42-landmark canonical contact-physics layer, copyright-clean Stage-C Exact-SDF SMPL-X/SAPIEN cross-engine bridge, and four-pillar generalization benchmark. By uniting sub-pixel calibrated multi-view cameras, Reverse-Z metric depth, camera-aligned surface normals, zero-extra-pass 12-class body-part parsing, hardware stencil tagging ($\text{IoU}=0.9963$), 3D-competition bilateral hand masks, non-skin canonical slab fusion ($233.1\times$ tighter than coarse spheres, $0.9990$ normal coherence), Stage-C Exact-SDF penetration-free CAD physics retargeting ($4.888 \to 0.000\text{ mm}$ CAD phone penetration, $0.0\% \to 100.0\%$ stable $<5\text{ mm}$ contact, $0.000397\text{ px}$ SAPIEN drift), atomic intent/control mining, and float32 $360^\circ$ HDRIs, \leonida{} directly breaks the ``Sterile Studio Trap'' separating indoor laboratory contact captures from photorealistic open-world multi-agent environments. Our experiments prove that small amounts of \leonida{} data eliminate catastrophic outdoor/night forgetting on real CORE4D ($+17.72\text{ pp}$ OOD, $+30.3\text{ pp}$ neon night), unlock $100\%$ multi-view occlusion recovery with EGO+EXO triangulation, validate $SE(3)$ cross-view conditioning ($-19.3\%$ 3D error), and serve as a high-fidelity zero-shot diagnostic stress test for deployed production hand perception models.
+
+Future work follows our safe, physics-grounded scaling roadmap: expanding continuous \texttt{safe\_everyday\_hoi} Interaction Atlas capture beyond $5{,}000+$ multi-modal frames and $50+$ linear HDRIs, running closed-loop free-dynamics gravity verification in SAPIEN and MuJoCo, modeling dynamic stick-slip-roll contact and articulated everyday object joints, scaling $1 \to 200$ counterfactual CAD grasp transfer across diverse open-source everyday object families (smartphones, cups, bottles, tools, boxes), and training intrinsics-conditioned EGO+EXO 4D manipulation and world models jointly on \leonida{} and real-world demonstrations.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

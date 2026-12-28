@@ -1,0 +1,535 @@
+{
+  "convention": {
+    "world_axes": "+X right, +Y forward (subject faces +Y), +Z up",
+    "spherical_ray": "ray = [sin(az)*cos(el), cos(az)*cos(el), sin(el)]; eye = aim + radius_m * ray",
+    "azimuth_deg": "0=front (+Y), +90=right (+X), -90=left (-X), +-180=rear (-Y)",
+    "elev_deg": "angle above horizon (0=horizontal, +90=overhead)",
+    "roll_deg": "OpenCV camera roll around optical axis (+Z_cam), atan2(-R[0,2], -R[1,2])",
+    "sensor_aspect_note": "Raw E01-04 & Cube 1.5 sensors are portrait 3000x4096 (vfov > hfov). In GTA VI (16:9 landscape), match vfOV or hfOV explicitly and record both."
+  },
+  "e01_04": {
+    "source_json": "./data/calibrated_rigs/e01_04/E01-04-P07-L03-M01/CAL/calibration_results-0-44-18.json",
+    "center_m": [
+      0.5516,
+      -0.7146,
+      1.0066
+    ],
+    "up": [
+      0.27621,
+      0.13843,
+      0.95108
+    ],
+    "front": [
+      0.9573,
+      0.04821,
+      -0.28504
+    ],
+    "top8_representative": [
+      {
+        "camera_id": 21,
+        "reference_sn": "EK52362AAK00021",
+        "role": "front_mid",
+        "azimuth_deg": -14.01,
+        "elev_deg": 27.73,
+        "roll_deg": -4.15,
+        "radius_m": 2.252,
+        "hfov_deg": 35.76,
+        "vfov_deg": 47.54,
+        "handrender_tabletop_radius_m": 1.573,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 49,
+        "reference_sn": "EK52362AAK00049",
+        "role": "front_right_high",
+        "azimuth_deg": 15.9,
+        "elev_deg": 45.48,
+        "roll_deg": -12.68,
+        "radius_m": 2.471,
+        "hfov_deg": 35.52,
+        "vfov_deg": 47.24,
+        "handrender_tabletop_radius_m": 1.71,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 5,
+        "reference_sn": "EK52362AAK00005",
+        "role": "left_side",
+        "azimuth_deg": -90.71,
+        "elev_deg": 35.26,
+        "roll_deg": 15.28,
+        "radius_m": 2.665,
+        "hfov_deg": 35.8,
+        "vfov_deg": 47.59,
+        "handrender_tabletop_radius_m": 1.83,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 62,
+        "reference_sn": "EK52362AAK00062",
+        "role": "rear_right_side_low",
+        "azimuth_deg": 109.76,
+        "elev_deg": 19.66,
+        "roll_deg": -15.53,
+        "radius_m": 2.44,
+        "hfov_deg": 35.5,
+        "vfov_deg": 47.22,
+        "handrender_tabletop_radius_m": 1.69,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 17,
+        "reference_sn": "EK52362AAK00017",
+        "role": "rear_left_low",
+        "azimuth_deg": -169.21,
+        "elev_deg": 15.76,
+        "roll_deg": 7.78,
+        "radius_m": 2.605,
+        "hfov_deg": 35.8,
+        "vfov_deg": 47.59,
+        "handrender_tabletop_radius_m": 1.793,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 45,
+        "reference_sn": "EK52362AAK00045",
+        "role": "rear_right_very_low",
+        "azimuth_deg": 147.34,
+        "elev_deg": 10.22,
+        "roll_deg": -0.04,
+        "radius_m": 2.638,
+        "hfov_deg": 35.63,
+        "vfov_deg": 47.38,
+        "handrender_tabletop_radius_m": 1.814,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 25,
+        "reference_sn": "EK52362AAK00025",
+        "role": "front_left_overhead",
+        "azimuth_deg": -30.59,
+        "elev_deg": 76.66,
+        "roll_deg": 20.0,
+        "radius_m": 1.369,
+        "hfov_deg": 35.46,
+        "vfov_deg": 47.16,
+        "handrender_tabletop_radius_m": 1.022,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 64,
+        "reference_sn": "EK52362AAK00064",
+        "role": "right_overhead",
+        "azimuth_deg": 61.24,
+        "elev_deg": 76.81,
+        "roll_deg": -1.97,
+        "radius_m": 1.334,
+        "hfov_deg": 35.53,
+        "vfov_deg": 47.26,
+        "handrender_tabletop_radius_m": 1.0,
+        "handrender_tabletop_hfov_deg": 38.0
+      }
+    ],
+    "all_12_cameras": [
+      {
+        "camera_id": 5,
+        "reference_sn": "EK52362AAK00005",
+        "role": "left_side",
+        "azimuth_deg": -90.71,
+        "elev_deg": 35.26,
+        "roll_deg": 15.28,
+        "radius_m": 2.665,
+        "hfov_deg": 35.8,
+        "vfov_deg": 47.59,
+        "handrender_tabletop_radius_m": 1.83,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 17,
+        "reference_sn": "EK52362AAK00017",
+        "role": "rear_left_low",
+        "azimuth_deg": -169.21,
+        "elev_deg": 15.76,
+        "roll_deg": 7.78,
+        "radius_m": 2.605,
+        "hfov_deg": 35.8,
+        "vfov_deg": 47.59,
+        "handrender_tabletop_radius_m": 1.793,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 19,
+        "reference_sn": "EK52362AAK00019",
+        "role": "front_left_high",
+        "azimuth_deg": -41.13,
+        "elev_deg": 47.58,
+        "roll_deg": 4.38,
+        "radius_m": 2.577,
+        "hfov_deg": 35.59,
+        "vfov_deg": 47.33,
+        "handrender_tabletop_radius_m": 1.775,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 21,
+        "reference_sn": "EK52362AAK00021",
+        "role": "front_mid",
+        "azimuth_deg": -14.01,
+        "elev_deg": 27.73,
+        "roll_deg": -4.15,
+        "radius_m": 2.252,
+        "hfov_deg": 35.76,
+        "vfov_deg": 47.54,
+        "handrender_tabletop_radius_m": 1.573,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 25,
+        "reference_sn": "EK52362AAK00025",
+        "role": "front_left_overhead",
+        "azimuth_deg": -30.59,
+        "elev_deg": 76.66,
+        "roll_deg": 20.0,
+        "radius_m": 1.369,
+        "hfov_deg": 35.46,
+        "vfov_deg": 47.16,
+        "handrender_tabletop_radius_m": 1.022,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 45,
+        "reference_sn": "EK52362AAK00045",
+        "role": "rear_right_very_low",
+        "azimuth_deg": 147.34,
+        "elev_deg": 10.22,
+        "roll_deg": -0.04,
+        "radius_m": 2.638,
+        "hfov_deg": 35.63,
+        "vfov_deg": 47.38,
+        "handrender_tabletop_radius_m": 1.814,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 49,
+        "reference_sn": "EK52362AAK00049",
+        "role": "front_right_high",
+        "azimuth_deg": 15.9,
+        "elev_deg": 45.48,
+        "roll_deg": -12.68,
+        "radius_m": 2.471,
+        "hfov_deg": 35.52,
+        "vfov_deg": 47.24,
+        "handrender_tabletop_radius_m": 1.71,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 56,
+        "reference_sn": "EK52362AAK00056",
+        "role": "left_overhead",
+        "azimuth_deg": -91.93,
+        "elev_deg": 76.81,
+        "roll_deg": 1.58,
+        "radius_m": 1.418,
+        "hfov_deg": 35.68,
+        "vfov_deg": 47.45,
+        "handrender_tabletop_radius_m": 1.052,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 61,
+        "reference_sn": "EK52362AAK00061",
+        "role": "rear_left_mid_low",
+        "azimuth_deg": -131.14,
+        "elev_deg": 20.38,
+        "roll_deg": 16.23,
+        "radius_m": 2.697,
+        "hfov_deg": 35.62,
+        "vfov_deg": 47.37,
+        "handrender_tabletop_radius_m": 1.85,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 62,
+        "reference_sn": "EK52362AAK00062",
+        "role": "rear_right_side_low",
+        "azimuth_deg": 109.76,
+        "elev_deg": 19.66,
+        "roll_deg": -15.53,
+        "radius_m": 2.44,
+        "hfov_deg": 35.5,
+        "vfov_deg": 47.22,
+        "handrender_tabletop_radius_m": 1.69,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 63,
+        "reference_sn": "EK52362AAK00063",
+        "role": "front_right_side",
+        "azimuth_deg": 66.27,
+        "elev_deg": 34.32,
+        "roll_deg": -18.94,
+        "radius_m": 2.399,
+        "hfov_deg": 35.58,
+        "vfov_deg": 47.32,
+        "handrender_tabletop_radius_m": 1.664,
+        "handrender_tabletop_hfov_deg": 38.0
+      },
+      {
+        "camera_id": 64,
+        "reference_sn": "EK52362AAK00064",
+        "role": "right_overhead",
+        "azimuth_deg": 61.24,
+        "elev_deg": 76.81,
+        "roll_deg": -1.97,
+        "radius_m": 1.334,
+        "hfov_deg": 35.53,
+        "vfov_deg": 47.26,
+        "handrender_tabletop_radius_m": 1.0,
+        "handrender_tabletop_hfov_deg": 38.0
+      }
+    ]
+  },
+  "cube15": {
+    "source_json": "./data/calibrated_rigs/cube15/E01-03-P05-L03-M01-D-003/calibration/lustage_calibration.json",
+    "center_m": [
+      0.1094,
+      0.5753,
+      0.0349
+    ],
+    "anchor_max_deg": 0.03778,
+    "up": [
+      -0.1426,
+      0.88601,
+      -0.44119
+    ],
+    "front": [
+      0.06645,
+      0.45331,
+      0.88887
+    ],
+    "top8_representative": [
+      {
+        "camera_id": 32,
+        "reference_sn": "EK52362AAK00032",
+        "role": "front_ultra_low",
+        "azimuth_deg": 7.01,
+        "elev_deg": 5.52,
+        "roll_deg": 5.32,
+        "radius_m": 0.921,
+        "hfov_deg": 44.81,
+        "vfov_deg": 58.75
+      },
+      {
+        "camera_id": 35,
+        "reference_sn": "EK52362AAK00035",
+        "role": "front_mid_inverted_roll",
+        "azimuth_deg": -1.63,
+        "elev_deg": 25.62,
+        "roll_deg": -170.33,
+        "radius_m": 1.615,
+        "hfov_deg": 44.67,
+        "vfov_deg": 58.58
+      },
+      {
+        "camera_id": 36,
+        "reference_sn": "EK52362AAK00036",
+        "role": "front_left_ultra_low",
+        "azimuth_deg": -38.28,
+        "elev_deg": 3.13,
+        "roll_deg": 18.99,
+        "radius_m": 1.286,
+        "hfov_deg": 44.94,
+        "vfov_deg": 58.91
+      },
+      {
+        "camera_id": 43,
+        "reference_sn": "EK52362AAK00043",
+        "role": "front_right_mid",
+        "azimuth_deg": 33.43,
+        "elev_deg": 34.62,
+        "roll_deg": -14.74,
+        "radius_m": 1.677,
+        "hfov_deg": 44.75,
+        "vfov_deg": 58.68
+      },
+      {
+        "camera_id": 60,
+        "reference_sn": "EK52362AAK00060",
+        "role": "left_side_low",
+        "azimuth_deg": -69.75,
+        "elev_deg": 19.69,
+        "roll_deg": -22.74,
+        "radius_m": 0.997,
+        "hfov_deg": 44.91,
+        "vfov_deg": 58.87
+      },
+      {
+        "camera_id": 58,
+        "reference_sn": "EK52362AAK00058",
+        "role": "right_side_mid_high",
+        "azimuth_deg": 76.84,
+        "elev_deg": 36.6,
+        "roll_deg": 36.52,
+        "radius_m": 0.897,
+        "hfov_deg": 44.73,
+        "vfov_deg": 58.65
+      },
+      {
+        "camera_id": 26,
+        "reference_sn": "EK52362AAK00026",
+        "role": "rear_right_high",
+        "azimuth_deg": 133.98,
+        "elev_deg": 48.2,
+        "roll_deg": 14.06,
+        "radius_m": 1.308,
+        "hfov_deg": 44.89,
+        "vfov_deg": 58.84
+      },
+      {
+        "camera_id": 12,
+        "reference_sn": "EK52362AAK00012",
+        "role": "front_overhead_inverted_roll",
+        "azimuth_deg": -8.74,
+        "elev_deg": 61.49,
+        "roll_deg": -158.9,
+        "radius_m": 1.489,
+        "hfov_deg": 44.76,
+        "vfov_deg": 58.69
+      }
+    ],
+    "all_12_cameras": [
+      {
+        "camera_id": 3,
+        "reference_sn": "EK52362AAK00003",
+        "role": "left_mid_inverted_roll",
+        "azimuth_deg": -64.12,
+        "elev_deg": 35.16,
+        "roll_deg": 155.14,
+        "radius_m": 1.685,
+        "hfov_deg": 44.73,
+        "vfov_deg": 58.65
+      },
+      {
+        "camera_id": 12,
+        "reference_sn": "EK52362AAK00012",
+        "role": "front_overhead_inverted_roll",
+        "azimuth_deg": -8.74,
+        "elev_deg": 61.49,
+        "roll_deg": -158.9,
+        "radius_m": 1.489,
+        "hfov_deg": 44.76,
+        "vfov_deg": 58.69
+      },
+      {
+        "camera_id": 26,
+        "reference_sn": "EK52362AAK00026",
+        "role": "rear_right_high",
+        "azimuth_deg": 133.98,
+        "elev_deg": 48.2,
+        "roll_deg": 14.06,
+        "radius_m": 1.308,
+        "hfov_deg": 44.89,
+        "vfov_deg": 58.84
+      },
+      {
+        "camera_id": 28,
+        "reference_sn": "EK52362AAK00028",
+        "role": "front_left_low_roll90",
+        "azimuth_deg": -33.71,
+        "elev_deg": 23.12,
+        "roll_deg": -105.42,
+        "radius_m": 1.672,
+        "hfov_deg": 44.76,
+        "vfov_deg": 58.69
+      },
+      {
+        "camera_id": 30,
+        "reference_sn": "EK52362AAK00030",
+        "role": "right_high_inverted_roll",
+        "azimuth_deg": 66.97,
+        "elev_deg": 51.78,
+        "roll_deg": -141.57,
+        "radius_m": 1.642,
+        "hfov_deg": 44.68,
+        "vfov_deg": 58.59
+      },
+      {
+        "camera_id": 32,
+        "reference_sn": "EK52362AAK00032",
+        "role": "front_ultra_low",
+        "azimuth_deg": 7.01,
+        "elev_deg": 5.52,
+        "roll_deg": 5.32,
+        "radius_m": 0.921,
+        "hfov_deg": 44.81,
+        "vfov_deg": 58.75
+      },
+      {
+        "camera_id": 35,
+        "reference_sn": "EK52362AAK00035",
+        "role": "front_mid_inverted_roll",
+        "azimuth_deg": -1.63,
+        "elev_deg": 25.62,
+        "roll_deg": -170.33,
+        "radius_m": 1.615,
+        "hfov_deg": 44.67,
+        "vfov_deg": 58.58
+      },
+      {
+        "camera_id": 36,
+        "reference_sn": "EK52362AAK00036",
+        "role": "front_left_ultra_low",
+        "azimuth_deg": -38.28,
+        "elev_deg": 3.13,
+        "roll_deg": 18.99,
+        "radius_m": 1.286,
+        "hfov_deg": 44.94,
+        "vfov_deg": 58.91
+      },
+      {
+        "camera_id": 43,
+        "reference_sn": "EK52362AAK00043",
+        "role": "front_right_mid",
+        "azimuth_deg": 33.43,
+        "elev_deg": 34.62,
+        "roll_deg": -14.74,
+        "radius_m": 1.677,
+        "hfov_deg": 44.75,
+        "vfov_deg": 58.68
+      },
+      {
+        "camera_id": 52,
+        "reference_sn": "EK52362AAK00052",
+        "role": "front_right_low",
+        "azimuth_deg": 44.31,
+        "elev_deg": 13.64,
+        "roll_deg": -6.76,
+        "radius_m": 1.219,
+        "hfov_deg": 44.62,
+        "vfov_deg": 58.52
+      },
+      {
+        "camera_id": 58,
+        "reference_sn": "EK52362AAK00058",
+        "role": "right_side_mid_high",
+        "azimuth_deg": 76.84,
+        "elev_deg": 36.6,
+        "roll_deg": 36.52,
+        "radius_m": 0.897,
+        "hfov_deg": 44.73,
+        "vfov_deg": 58.65
+      },
+      {
+        "camera_id": 60,
+        "reference_sn": "EK52362AAK00060",
+        "role": "left_side_low",
+        "azimuth_deg": -69.75,
+        "elev_deg": 19.69,
+        "roll_deg": -22.74,
+        "radius_m": 0.997,
+        "hfov_deg": 44.91,
+        "vfov_deg": 58.87
+      }
+    ]
+  }
+}
