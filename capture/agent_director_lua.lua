@@ -8,7 +8,7 @@
 --   5. Protagonist + NPC Close Interaction (upper-body/hands interaction, 3 viewpoints + per-person instance masks!)
 --   6. Protagonist + NPC Dynamic Motion Interaction (10 sequential frames w/ live optical flow & 2-person skeletons!)
 
-local RAW_ROOT = ".\\capture_runtime\\raw"
+local RAW_ROOT = "E:\\Games\\GTA6-VIctory\\ResearchCapture\\raw"
 local ok_nav, nav = pcall(require, "nav")
 if not ok_nav then nav = nil end
 
@@ -592,28 +592,43 @@ end
 
 local function safe_orbit_position(center, heading_rad, azim_deg, elev_deg, dist_m, target_z_off)
   local tgt = {x = center.x, y = center.y, z = center.z + (target_z_off or 0.10)}
-  local min_safe = (dist_m < 0.9) and math.max(0.28, dist_m * 0.65) or 0.72
-  local az_offsets = {0.0, 28.0, -28.0, 55.0, -55.0, 90.0, -90.0, 180.0}
+  local min_safe = (dist_m < 0.9) and math.max(0.28, dist_m * 0.65) or 0.78
+  local az_offsets = {0.0, 25.0, -25.0, 50.0, -50.0, 85.0, -85.0, 130.0, -130.0, 180.0}
   local best_pos, best_clear, best_clipped = nil, -1.0, false
+
+  local function cam_halo_clear(pt)
+    if dist_m < 0.9 then return true end
+    for _, ang in ipairs({0.0, 1.5708, 3.1416, 4.7124}) do
+      local endp = {x = pt.x + math.cos(ang) * 0.42, y = pt.y + math.sin(ang) * 0.42, z = pt.z}
+      local h = vh.raycast(pt, endp, {options = 7, flags = -1})
+      if h and h.pos then return false end
+    end
+    return true
+  end
 
   for _, daz in ipairs(az_offsets) do
     local cand = orbit_position(center, heading_rad, azim_deg + daz, elev_deg, dist_m)
-    local hit = vh.raycast(tgt, cand, {options = 4, flags = -1})
-    if not (hit and hit.pos) then
+    local hit = vh.raycast(tgt, cand, {options = 7, flags = -1})
+    if not (hit and hit.pos) and cam_halo_clear(cand) then
       return cand, (daz ~= 0.0)
     end
     local dx, dy, dz = cand.x - tgt.x, cand.y - tgt.y, cand.z - tgt.z
     local full_len = math.sqrt(dx*dx + dy*dy + dz*dz)
-    local hx, hy, hz = hit.pos.x - tgt.x, hit.pos.y - tgt.y, hit.pos.z - tgt.z
-    local hit_len = math.sqrt(hx*hx + hy*hy + hz*hz)
-    if full_len > 0.2 and hit_len >= full_len - 0.12 then
-      return cand, (daz ~= 0.0)
-    end
-    if hit_len >= min_safe and hit_len > best_clear then
-      local safe_len = math.max(min_safe, hit_len - 0.20)
-      local s = safe_len / math.max(full_len, 0.01)
-      best_clear = hit_len
-      best_pos = {x = tgt.x + dx * s, y = tgt.y + dy * s, z = tgt.z + dz * s}
+    if hit and hit.pos then
+      local hx, hy, hz = hit.pos.x - tgt.x, hit.pos.y - tgt.y, hit.pos.z - tgt.z
+      local hit_len = math.sqrt(hx*hx + hy*hy + hz*hz)
+      if full_len > 0.2 and hit_len >= full_len - 0.12 and cam_halo_clear(cand) then
+        return cand, (daz ~= 0.0)
+      end
+      if hit_len >= min_safe and hit_len > best_clear then
+        local safe_len = math.max(min_safe, hit_len - 0.28)
+        local s = safe_len / math.max(full_len, 0.01)
+        best_clear = hit_len
+        best_pos = {x = tgt.x + dx * s, y = tgt.y + dy * s, z = tgt.z + dz * s}
+        best_clipped = true
+      end
+    elseif best_pos == nil then
+      best_pos = cand
       best_clipped = true
     end
   end
@@ -621,6 +636,51 @@ local function safe_orbit_position(center, heading_rad, azim_deg, elev_deg, dist
     return best_pos, best_clipped
   end
   return orbit_position(center, heading_rad, azim_deg, elev_deg + 18.0, dist_m), true
+end
+
+-- 360-degree 8-ray cylindrical anti-clipping clearance probe (waist + chest + ground + headroom)
+local function probe_spot_clearance(pt, req_radius)
+  local r_req = req_radius or 1.05
+  -- 1. Find exact ground directly below pt (avoid rooftop jumps >1.2m)
+  local ghit = vh.raycast({x = pt.x, y = pt.y, z = pt.z + 1.3}, {x = pt.x, y = pt.y, z = pt.z - 2.5}, {options = 7, flags = -1})
+  if not (ghit and ghit.pos) then return false, 0.0, pt.z end
+  local gz = ghit.pos.z
+  if math.abs(gz - pt.z) > 1.35 then return false, 0.0, gz end
+  -- 2. Headroom check (no low shutters, overhangs, or enclosed trunks!)
+  local hhit = vh.raycast({x = pt.x, y = pt.y, z = gz + 0.35}, {x = pt.x, y = pt.y, z = gz + 2.25}, {options = 7, flags = -1})
+  if hhit and hhit.pos then return false, 0.0, gz end
+  -- 3. 8 radial rays at BOTH waist (gz+0.80) and chest (gz+1.45) to forbid walls, shutters, fences, pillars, cars!
+  local min_clear = r_req + 0.5
+  for k = 0, 7 do
+    local a = k * 0.78539816
+    local dx, dy = math.cos(a) * (r_req + 0.15), math.sin(a) * (r_req + 0.15)
+    for _, zh in ipairs({0.80, 1.45}) do
+      local p0 = {x = pt.x, y = pt.y, z = gz + zh}
+      local p1 = {x = pt.x + dx, y = pt.y + dy, z = gz + zh}
+      local hit = vh.raycast(p0, p1, {options = 7, flags = -1})
+      if hit and hit.pos then
+        local d = math.sqrt((hit.pos.x - p0.x)^2 + (hit.pos.y - p0.y)^2)
+        if d < min_clear then min_clear = d end
+        if d < r_req then return false, d, gz end
+      end
+    end
+  end
+  return true, min_clear, gz + 0.04
+end
+
+-- Check mutual line-of-sight between two world points at waist & chest height (no counter/fence/wall between actors!)
+local function has_clear_los(p1, p2)
+  for _, zh in ipairs({0.85, 1.40}) do
+    local a = {x = p1.x, y = p1.y, z = p1.z + zh}
+    local b = {x = p2.x, y = p2.y, z = p2.z + zh}
+    local hit = vh.raycast(a, b, {options = 7, flags = -1})
+    if hit and hit.pos then
+      local full = math.sqrt((b.x - a.x)^2 + (b.y - a.y)^2 + (b.z - a.z)^2)
+      local hd = math.sqrt((hit.pos.x - a.x)^2 + (hit.pos.y - a.y)^2 + (hit.pos.z - a.z)^2)
+      if hd < full - 0.18 then return false end
+    end
+  end
+  return true
 end
 
 local function play_scenario(ped, hash, play_enter)
@@ -1236,6 +1296,104 @@ local function run_agent_director_loop()
             reply(msg.cmd_id, false, {error = "missing pos"})
           end
 
+        elseif cmd == "find_clear_stage" then
+          local basep = safe_native("ENTITY::GET_ENTITY_COORDS", me, true) or {x=0, y=0, z=0}
+          local sep = msg.sep_m or 1.65
+          local wall_r = msg.wall_margin or 1.05
+          local cam_d = msg.cam_dist or 2.55
+          local half = 0.5 * sep
+          local found = nil
+          local radii = {0.0, 2.0, 4.0, 6.5}
+          local dirs = {0.0, 0.7854, 1.5708, 2.3562, 3.1416, 3.9270, 4.7124, 5.4978}
+          local axes = {0.0, 0.7854, 1.5708, 2.3562}
+          for _, rad in ipairs(radii) do
+            if found then break end
+            local d_list = (rad == 0.0) and {0.0} or dirs
+            for _, da in ipairs(d_list) do
+              if found then break end
+              local cx = basep.x + math.cos(da) * rad
+              local cy = basep.y + math.sin(da) * rad
+              local cz = basep.z
+              for _, ax in ipairs(axes) do
+                local ux, uy = math.cos(ax), math.sin(ax)
+                local c1 = {x = cx - ux * half, y = cy - uy * half, z = cz}
+                local c2 = {x = cx + ux * half, y = cy + uy * half, z = cz}
+                local ok1, clr1, gz1 = probe_spot_clearance(c1, wall_r)
+                if ok1 then
+                  local ok2, clr2, gz2 = probe_spot_clearance(c2, wall_r)
+                  if ok2 and math.abs(gz1 - gz2) <= 0.25 then
+                    local p1 = {x = c1.x, y = c1.y, z = gz1}
+                    local p2 = {x = c2.x, y = c2.y, z = gz2}
+                    if has_clear_los(p1, p2) then
+                      local mid = {x = 0.5*(p1.x+p2.x), y = 0.5*(p1.y+p2.y), z = 0.5*(p1.z+p2.z)}
+                      -- Verify unobstructed perpendicular camera vantage on +normal or -normal side!
+                      local nx, ny = -uy, ux
+                      for _, sign in ipairs({1.0, -1.0}) do
+                        local cam_pt = {x = mid.x + nx * sign * cam_d, y = mid.y + ny * sign * cam_d, z = mid.z + 1.45}
+                        local m_tgt = {x = mid.x, y = mid.y, z = mid.z + 0.95}
+                        local ch = vh.raycast(m_tgt, cam_pt, {options = 7, flags = -1})
+                        if not (ch and ch.pos) then
+                          -- In RAGE heading=0 faces +Y; heading to face (dx, dy) is atan2(-dx, dy)
+                          local h1 = math.atan(-(p2.x - p1.x), (p2.y - p1.y)) % (2.0 * math.pi)
+                          local h2 = math.atan(-(p1.x - p2.x), (p1.y - p2.y)) % (2.0 * math.pi)
+                          found = {
+                            p1 = {p1.x, p1.y, p1.z},
+                            p2 = {p2.x, p2.y, p2.z},
+                            mid = {mid.x, mid.y, mid.z},
+                            cam_pos = {cam_pt.x, cam_pt.y, cam_pt.z},
+                            cam_lookat = {mid.x, mid.y, mid.z + 0.92},
+                            cam_pos_alt = {mid.x + (nx*sign*0.75 + ux*0.66)*cam_d, mid.y + (ny*sign*0.75 + uy*0.66)*cam_d, mid.z + 1.55},
+                            heading1_rad = h1,
+                            heading2_rad = h2,
+                            min_clearance_m = math.floor(math.min(clr1, clr2) * 100) / 100,
+                            z_diff_m = math.floor(math.abs(gz1 - gz2) * 1000) / 1000,
+                          }
+                          break
+                        end
+                      end
+                    end
+                  end
+                end
+                if found then break end
+              end
+            end
+          end
+          if found then
+            reply(msg.cmd_id, true, found)
+          else
+            reply(msg.cmd_id, false, {error = "no obstacle-free flat stage within 6.5m"})
+          end
+
+        elseif cmd == "clear_stage_obstacles" then
+          local c = msg.center
+          local center = c and {x = c[1], y = c[2], z = c[3]} or (safe_native("ENTITY::GET_ENTITY_COORDS", me, true) or {x=0,y=0,z=0})
+          local rad = msg.radius or 5.5
+          local keep = {[tostring(me)] = true}
+          for _, a in ipairs(active_actor_list()) do keep[tostring(a.ped)] = true end
+          local removed_p, removed_v = 0, 0
+          local near_p = vh.nearby("ped", center, rad) or {}
+          for _, np in ipairs(near_p) do
+            if not keep[tostring(np)] and safe_native("ENTITY::DOES_ENTITY_EXIST", np) then
+              -- Move stray ambient ped well out of stage (18m away) so they never clip through actors!
+              local pp = safe_native("ENTITY::GET_ENTITY_COORDS", np, true)
+              if pp then
+                local dx, dy = pp.x - center.x, pp.y - center.y
+                local L = math.max(0.1, math.sqrt(dx*dx + dy*dy))
+                safe_native("ENTITY::SET_ENTITY_COORDS", np, {x = center.x + (dx/L)*18.0, y = center.y + (dy/L)*18.0, z = pp.z + 0.2}, false, false, false, false, -1.0)
+                removed_p = removed_p + 1
+              end
+            end
+          end
+          local near_v = vh.nearby("vehicle", center, rad) or {}
+          for _, nv in ipairs(near_v) do
+            if safe_native("ENTITY::DOES_ENTITY_EXIST", nv) then
+              pcall(vh.delete_entity, nv)
+              removed_v = removed_v + 1
+            end
+          end
+          wait_frames(5)
+          reply(msg.cmd_id, true, {moved_peds = removed_p, removed_vehicles = removed_v})
+
         elseif cmd == "spawn" then
           local key, mname = nil, nil
           if msg.model and #tostring(msg.model) > 0 then
@@ -1250,18 +1408,27 @@ local function run_agent_director_loop()
             reply(msg.cmd_id, false, {error = "no ped matching " .. tostring(msg.model or msg.pattern)})
           else
             local me_pos = safe_native("ENTITY::GET_ENTITY_COORDS", me, true) or {x = 0, y = 0, z = 0}
-            local off = msg.offset or {0.0, 1.3, 0.0}
-            local at = safe_native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = off[1], y = off[2], z = off[3]})
-            -- Ground snap with rooftop protection (only raycast from waist height, never +4m balcony/roof!)
-            local hit = vh.raycast({x = at.x, y = at.y, z = me_pos.z + 1.2}, {x = at.x, y = at.y, z = me_pos.z - 2.5}, {options = 7, flags = -1})
-            if hit and hit.pos and math.abs(hit.pos.z - me_pos.z) <= 1.5 then
-              at.z = hit.pos.z + 0.05
+            local at = nil
+            local ref_z = me_pos.z
+            if msg.world_pos then
+              at = {x = msg.world_pos[1], y = msg.world_pos[2], z = msg.world_pos[3]}
+              ref_z = at.z
             else
-              at.z = me_pos.z + 0.05
+              local off = msg.offset or {0.0, 1.3, 0.0}
+              at = safe_native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = off[1], y = off[2], z = off[3]})
+              -- Ground snap with rooftop protection (only raycast from waist height, never +4m balcony/roof!)
+              local hit = vh.raycast({x = at.x, y = at.y, z = me_pos.z + 1.2}, {x = at.x, y = at.y, z = me_pos.z - 2.5}, {options = 7, flags = -1})
+              if hit and hit.pos and math.abs(hit.pos.z - me_pos.z) <= 1.5 then
+                at.z = hit.pos.z + 0.05
+              else
+                at.z = me_pos.z + 0.05
+              end
             end
             local mh = safe_native("ENTITY::GET_ENTITY_HEADING", me) or 0.0
             local nh = mh
-            if msg.heading_offset_deg then
+            if msg.heading_rad ~= nil then
+              nh = msg.heading_rad
+            elseif msg.heading_offset_deg then
               nh = (mh + math.rad(msg.heading_offset_deg)) % (2.0 * math.pi)
             elseif msg.face_player ~= false then
               nh = (mh + math.pi) % (2.0 * math.pi)
@@ -1270,9 +1437,11 @@ local function run_agent_director_loop()
             if npc then
               spawned_peds[#spawned_peds + 1] = npc
               vh.entity_owner(npc, "research_capture")
-              -- Rooftop-teleport recovery: if wall collision pushed NPC >1.5m above/below ground, reposition to clear inline spot
+              -- Keep ped-to-ped collision enabled to prevent body interpenetration!
+              safe_native("ENTITY::SET_ENTITY_COLLISION", npc, true, true)
+              -- Rooftop-teleport recovery: if wall collision pushed NPC >1.2m above/below ground, reposition to clear spot
               local np0 = safe_native("ENTITY::GET_ENTITY_COORDS", npc, true) or at
-              if math.abs(np0.z - me_pos.z) > 1.5 then
+              if math.abs(np0.z - ref_z) > 1.2 then
                 local fallbacks = {{0.0, 1.15, 0.0}, {0.0, -1.15, 0.0}, {0.45, 0.85, 0.0}, {-0.45, 0.85, 0.0}, {0.0, 0.70, 0.0}}
                 for _, fb in ipairs(fallbacks) do
                   local cand = safe_native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = fb[1], y = fb[2], z = 0.0})
@@ -1281,7 +1450,7 @@ local function run_agent_director_loop()
                     safe_native("ENTITY::SET_ENTITY_COORDS", npc, cand, false, false, false, false, -1.0)
                     wait_frames(3)
                     local chk = safe_native("ENTITY::GET_ENTITY_COORDS", npc, true)
-                    if chk and math.abs(chk.z - me_pos.z) <= 1.2 then break end
+                    if chk and math.abs(chk.z - me_pos.z) <= 1.0 then break end
                   end
                 end
               end
