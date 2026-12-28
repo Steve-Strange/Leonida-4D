@@ -192,11 +192,16 @@ local function extract_ped_info(ped, role, cam_pos)
     bbox2d = {min_u, min_v, max_u, max_v}
   end
 
+  local worn_cnt = 0
+  local ok_w, worn = pcall(vh.ped_worn, ped)
+  if ok_w and type(worn) == "table" then worn_cnt = #worn end
+
   return {
     role = role,
     handle = tostring(ped),
     model_key = mkey and string.format("0x%X", mkey) or "0x0",
     model_name = mname,
+    worn_count = worn_cnt,
     world_pos = {pos.x, pos.y, pos.z},
     heading_rad = heading,
     speed_mps = speed,
@@ -396,6 +401,8 @@ local function extract_actor_state(ped, role)
   }, w_ent
 end
 
+local hide_protag = false
+
 local function build_frame_meta(seq_name, action_label, cam_cfg, actor_list)
   local cam_pos = safe_native("CAM::GET_FINAL_RENDERED_CAM_COORD") or cam_cfg.pos
   local cam_rot = safe_native("CAM::GET_FINAL_RENDERED_CAM_ROT", 2) or {x = 0, y = 0, z = 0}
@@ -420,7 +427,9 @@ local function build_frame_meta(seq_name, action_label, cam_cfg, actor_list)
     end
   end
 
-  -- Also record any nearby ambient NPCs within 10 m
+  -- Also record any nearby ambient NPCs within 10 m (never pick up hidden protagonist!)
+  local me_ped = safe_native("PLAYER::PLAYER_PED_ID")
+  if hide_protag and me_ped then seen[tostring(me_ped)] = true end
   local center = cam_cfg.target or cam_pos
   local nearby = vh.nearby("ped", center, 10.0) or {}
   local amb_idx = 0
@@ -453,7 +462,7 @@ local function build_frame_meta(seq_name, action_label, cam_cfg, actor_list)
     if not seen_obj[tostring(so)] then
       seen_obj[tostring(so)] = true
       oid = oid + 1
-      local oi = extract_object_info(so, oid, 1, actors)
+      local oi = extract_object_info(so, oid, 0, actors)
       if oi then objects[#objects + 1] = oi end
     end
   end
@@ -538,7 +547,8 @@ local function move_rig_cam(pos, target, fov, roll_deg)
     local r = safe_native("CAM::GET_CAM_ROT", active_cam, 2)
     if r then
       safe_native("CAM::STOP_CAM_POINTING", active_cam)
-      safe_native("CAM::SET_CAM_ROT", active_cam, {x = r.x, y = roll_deg, z = r.z}, 2, false)
+      -- RAGE 9 CAM::SET_CAM_ROT expects radians (consistent with GET_CAM_ROT)
+      safe_native("CAM::SET_CAM_ROT", active_cam, {x = r.x, y = math.rad(roll_deg), z = r.z}, 2, false)
     end
   end
   return active_cam
@@ -552,7 +562,7 @@ local function set_rig_cam_euler(pos, pitch_deg, roll_deg, yaw_deg, fov)
     safe_native("CAM::STOP_CAM_POINTING", active_cam)
     safe_native("CAM::SET_CAM_COORD", active_cam, pos, false)
     safe_native("CAM::SET_CAM_FOV", active_cam, fov)
-    safe_native("CAM::SET_CAM_ROT", active_cam, {x = pitch_deg, y = roll_deg, z = yaw_deg}, 2, false)
+    safe_native("CAM::SET_CAM_ROT", active_cam, {x = math.rad(pitch_deg), y = math.rad(roll_deg), z = math.rad(yaw_deg)}, 2, false)
   end
   return active_cam
 end
@@ -991,6 +1001,8 @@ local function run_agent_director_loop()
   set_hud_hidden(true)
 
   local role_map = {protagonist = {ped = me, role = "protagonist", instance_id = 1}}
+  local prop_map = {}
+  hide_protag = false
   local next_inst_id = 2
   local last_cmd_id = 0
   local cur_cam_cfg = {pos = {x=0,y=0,z=0}, target = {x=0,y=0,z=0}, fov = 45.0, azim_deg = 0, elev_deg = 12, dist_m = 2.6}
@@ -999,7 +1011,9 @@ local function run_agent_director_loop()
     local list = {}
     for _, entry in pairs(role_map) do
       if entry.ped and safe_native("ENTITY::DOES_ENTITY_EXIST", entry.ped) then
-        list[#list + 1] = entry
+        if not (hide_protag and entry.role == "protagonist") then
+          list[#list + 1] = entry
+        end
       end
     end
     table.sort(list, function(a, b) return a.instance_id < b.instance_id end)
@@ -1109,6 +1123,8 @@ local function run_agent_director_loop()
 
         elseif cmd == "clear_npcs" then
           actor_intents = {}
+          prop_map = {}
+          hide_protag = false
           safe_native("MISC::SET_TIME_SCALE", 1.0)
           safe_native("ENTITY::FREEZE_ENTITY_POSITION", me, false)
           safe_native("ENTITY::SET_ENTITY_VISIBLE", me, true)
@@ -1120,6 +1136,13 @@ local function run_agent_director_loop()
           next_inst_id = 2
           wait_frames(10)
           reply(msg.cmd_id, true, {cleared = true})
+
+        elseif cmd == "hide_protagonist" then
+          hide_protag = (msg.on ~= false)
+          safe_native("ENTITY::SET_ENTITY_VISIBLE", me, not hide_protag)
+          safe_native("ENTITY::FREEZE_ENTITY_POSITION", me, hide_protag)
+          wait_frames(6)
+          reply(msg.cmd_id, true, {hide_protagonist = hide_protag})
 
         elseif cmd == "teleport" then
           local p = msg.pos
@@ -1140,7 +1163,7 @@ local function run_agent_director_loop()
 
             local landed_via = "raw"
             if msg.use_pavement and nav and nav.pavement then
-              local pv = nav.pavement(dst, msg.pavement_radius or 45.0)
+              local pv = nav.pavement(dst, msg.pavement_radius or 70.0)
               if pv then
                 dst = {x = pv.x, y = pv.y, z = pv.z + 0.15}
                 landed_via = "nav.pavement"
@@ -1168,16 +1191,28 @@ local function run_agent_director_loop()
           end
 
         elseif cmd == "spawn" then
-          local pat = msg.pattern or "a_f_y_"
-          local key, mname = find_human_npc_key({pat})
+          local key, mname = nil, nil
+          if msg.model and #tostring(msg.model) > 0 then
+            key = vh.find_model(msg.model)
+            mname = msg.model
+          end
           if not key then
-            reply(msg.cmd_id, false, {error = "no ped matching " .. pat})
+            local pat = msg.pattern or "a_f_y_"
+            key, mname = find_human_npc_key({pat})
+          end
+          if not key then
+            reply(msg.cmd_id, false, {error = "no ped matching " .. tostring(msg.model or msg.pattern)})
           else
+            local me_pos = safe_native("ENTITY::GET_ENTITY_COORDS", me, true) or {x = 0, y = 0, z = 0}
             local off = msg.offset or {0.0, 1.3, 0.0}
             local at = safe_native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = off[1], y = off[2], z = off[3]})
-            -- Ground snap spawned NPC so they stand cleanly on ground rather than floating/sinking
-            local hit = vh.raycast({x = at.x, y = at.y, z = at.z + 4.0}, {x = at.x, y = at.y, z = at.z - 6.0}, {options = 7, flags = -1})
-            if hit and hit.pos then at.z = hit.pos.z + 0.05 end
+            -- Ground snap with rooftop protection (only raycast from waist height, never +4m balcony/roof!)
+            local hit = vh.raycast({x = at.x, y = at.y, z = me_pos.z + 1.2}, {x = at.x, y = at.y, z = me_pos.z - 2.5}, {options = 7, flags = -1})
+            if hit and hit.pos and math.abs(hit.pos.z - me_pos.z) <= 1.5 then
+              at.z = hit.pos.z + 0.05
+            else
+              at.z = me_pos.z + 0.05
+            end
             local mh = safe_native("ENTITY::GET_ENTITY_HEADING", me) or 0.0
             local nh = mh
             if msg.heading_offset_deg then
@@ -1189,10 +1224,27 @@ local function run_agent_director_loop()
             if npc then
               spawned_peds[#spawned_peds + 1] = npc
               vh.entity_owner(npc, "research_capture")
+              -- Rooftop-teleport recovery: if wall collision pushed NPC >1.5m above/below ground, reposition to clear inline spot
+              local np0 = safe_native("ENTITY::GET_ENTITY_COORDS", npc, true) or at
+              if math.abs(np0.z - me_pos.z) > 1.5 then
+                local fallbacks = {{0.0, 1.15, 0.0}, {0.0, -1.15, 0.0}, {0.45, 0.85, 0.0}, {-0.45, 0.85, 0.0}, {0.0, 0.70, 0.0}}
+                for _, fb in ipairs(fallbacks) do
+                  local cand = safe_native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = fb[1], y = fb[2], z = 0.0})
+                  if cand then
+                    cand.z = me_pos.z + 0.05
+                    safe_native("ENTITY::SET_ENTITY_COORDS", npc, cand, false, false, false, false, -1.0)
+                    wait_frames(3)
+                    local chk = safe_native("ENTITY::GET_ENTITY_COORDS", npc, true)
+                    if chk and math.abs(chk.z - me_pos.z) <= 1.2 then break end
+                  end
+                end
+              end
               safe_native("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", npc, true)
               safe_native("ENTITY::SET_ENTITY_INVINCIBLE", npc, true)
               safe_native("WEAPON::SET_CURRENT_PED_WEAPON", npc, vh.joaat("WEAPON_UNARMED"), true, 0, false, false, 0)
-              if msg.face_player ~= false and not msg.heading_offset_deg then
+              if msg.face_actor and role_map[msg.face_actor] then
+                safe_native("TASK::TASK_TURN_PED_TO_FACE_ENTITY", npc, role_map[msg.face_actor].ped, 1500, 0.0, 0.0, 0.0)
+              elseif msg.face_player ~= false and not msg.heading_offset_deg then
                 safe_native("TASK::TASK_TURN_PED_TO_FACE_ENTITY", npc, me, 1500, 0.0, 0.0, 0.0)
               end
               local rname = msg.role or ("npc_" .. tostring(next_inst_id))
@@ -1217,22 +1269,88 @@ local function run_agent_director_loop()
             if obj then
               spawned_objects[#spawned_objects + 1] = obj
               vh.entity_owner(obj, "research_capture")
+              local pid = msg.prop_id or ("prop_" .. tostring(#spawned_objects))
+              prop_map[pid] = obj
               if msg.attach_actor and role_map[msg.attach_actor] then
                 local aped = role_map[msg.attach_actor].ped
                 local btag = BONE_TAGS[msg.attach_bone or "SKEL_R_HAND"] or bone_tag(msg.attach_bone or "SKEL_R_HAND")
                 local bidx = safe_native("PED::GET_PED_BONE_INDEX", aped, btag) or 0
-                local apos = msg.attach_pos or {0.05, 0.02, 0.0}
-                local arot = msg.attach_rot or {0.0, 0.0, 0.0}
+                local apos = msg.attach_pos or {0.09, 0.02, -0.02}
+                local arot = msg.attach_rot or {-75.0, 15.0, 95.0}
                 safe_native("ENTITY::ATTACH_ENTITY_TO_ENTITY", obj, aped, bidx,
                   {x = apos[1], y = apos[2], z = apos[3]},
                   {x = arot[1], y = arot[2], z = arot[3]},
-                  true, true, false, true, 2)
+                  true, false, false, true, 2)
               end
               wait_frames(10)
-              reply(msg.cmd_id, true, {model = msg.model, handle = tostring(obj)})
+              reply(msg.cmd_id, true, {prop_id = pid, model = msg.model, handle = tostring(obj)})
             else
               reply(msg.cmd_id, false, {error = "spawn_object failed"})
             end
+          end
+
+        elseif cmd == "transfer_prop" then
+          local pid = msg.prop_id or "prop_1"
+          local obj = prop_map[pid]
+          local target_entry = role_map[msg.to_actor or ""]
+          if not (obj and safe_native("ENTITY::DOES_ENTITY_EXIST", obj) and target_entry and safe_native("ENTITY::DOES_ENTITY_EXIST", target_entry.ped)) then
+            reply(msg.cmd_id, false, {error = "invalid prop_id or to_actor"})
+          else
+            safe_native("ENTITY::DETACH_ENTITY", obj, false, false)
+            wait_frames(2)
+            local tped = target_entry.ped
+            local btag = BONE_TAGS[msg.to_bone or "SKEL_R_HAND"] or bone_tag(msg.to_bone or "SKEL_R_HAND")
+            local bidx = safe_native("PED::GET_PED_BONE_INDEX", tped, btag) or 0
+            local apos = msg.attach_pos or {0.09, 0.02, -0.02}
+            local arot = msg.attach_rot or {-75.0, 15.0, 95.0}
+            safe_native("ENTITY::ATTACH_ENTITY_TO_ENTITY", obj, tped, bidx,
+              {x = apos[1], y = apos[2], z = apos[3]},
+              {x = arot[1], y = arot[2], z = arot[3]},
+              true, false, false, true, 2)
+            wait_frames(4)
+            reply(msg.cmd_id, true, {prop_id = pid, to_actor = target_entry.role, to_bone = msg.to_bone or "SKEL_R_HAND"})
+          end
+
+        elseif cmd == "detach_prop" then
+          local pid = msg.prop_id or "prop_1"
+          local obj = prop_map[pid]
+          if obj and safe_native("ENTITY::DOES_ENTITY_EXIST", obj) then
+            safe_native("ENTITY::DETACH_ENTITY", obj, msg.dynamic == true, msg.collision == true)
+            if msg.delete then
+              pcall(vh.delete_entity, obj)
+              prop_map[pid] = nil
+            end
+            wait_frames(4)
+            reply(msg.cmd_id, true, {prop_id = pid, detached = true})
+          else
+            reply(msg.cmd_id, false, {error = "unknown prop_id"})
+          end
+
+        elseif cmd == "walk_to" then
+          local entry = role_map[msg.actor or ""]
+          if not entry or not safe_native("ENTITY::DOES_ENTITY_EXIST", entry.ped) then
+            reply(msg.cmd_id, false, {error = "unknown actor"})
+          else
+            local ped = entry.ped
+            safe_native("ENTITY::FREEZE_ENTITY_POSITION", ped, false)
+            safe_native("TASK::CLEAR_PED_TASKS", ped, true, false)
+            local speed = msg.speed or 1.15
+            local dur = msg.duration_ms or 3500
+            if msg.target_actor and role_map[msg.target_actor] then
+              local tped = role_map[msg.target_actor].ped
+              safe_native("TASK::TASK_GO_TO_ENTITY", ped, tped, dur, msg.stop_dist or 0.95, speed)
+              safe_native("TASK::VI_TASK_LOOK_AT", ped, tped, dur, 0, 2)
+            elseif msg.offset then
+              local o = msg.offset
+              local dst = safe_native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", ped, {x = o[1], y = o[2], z = o[3]})
+              if dst then
+                safe_native("TASK::TASK_GO_STRAIGHT_TO_COORD", ped, dst.x, dst.y, dst.z, speed, dur, 0, 0, 0.35, 0, 0)
+              end
+            end
+            if msg.wait_frames and msg.wait_frames > 0 then
+              wait_frames(msg.wait_frames)
+            end
+            reply(msg.cmd_id, true, {actor = entry.role, walking = true})
           end
 
         elseif cmd == "bones" then
@@ -1330,28 +1448,65 @@ local function run_agent_director_loop()
               lighting_tag = msg.lighting_tag or cur_cam_cfg.lighting_tag,
             }
           else
-            local p1 = safe_native("ENTITY::GET_ENTITY_COORDS", me, true) or {x=0,y=0,z=0}
+            local actors_now = active_actor_list()
+            local focal_ped = me
+            if msg.focal_actor and role_map[msg.focal_actor] then
+              focal_ped = role_map[msg.focal_actor].ped
+            elseif hide_protag and #actors_now >= 1 then
+              focal_ped = actors_now[1].ped
+            end
+            local p1 = safe_native("ENTITY::GET_ENTITY_COORDS", focal_ped, true) or {x=0,y=0,z=0}
             local center = p1
             if msg.center == "hand_object" then
-              local rh = safe_native("PED::GET_PED_BONE_COORDS", me, BONE_TAGS["SKEL_R_HAND"], {x = 0, y = 0, z = 0})
-              local lh = safe_native("PED::GET_PED_BONE_COORDS", me, BONE_TAGS["SKEL_L_HAND"], {x = 0, y = 0, z = 0})
-              local hpt = (rh and (rh.x ~= 0 or rh.y ~= 0)) and rh or ((lh and (lh.x ~= 0 or lh.y ~= 0)) and lh or p1)
-              center = hpt
-              -- Snap to midpoint of active hand and closest nearby handheld object if within 0.35m
-              local near_o = vh.nearby("object", hpt, 0.45) or {}
-              local best_d, best_op = 0.35, nil
-              for _, oent in ipairs(near_o) do
-                local op = safe_native("ENTITY::GET_ENTITY_COORDS", oent, true)
-                if op then
-                  local d0 = math.sqrt((op.x-hpt.x)^2 + (op.y-hpt.y)^2 + (op.z-hpt.z)^2)
-                  if d0 < best_d then best_d = d0; best_op = op end
+              local rh = safe_native("PED::GET_PED_BONE_COORDS", focal_ped, BONE_TAGS["SKEL_R_HAND"], {x = 0, y = 0, z = 0})
+              local lh = safe_native("PED::GET_PED_BONE_COORDS", focal_ped, BONE_TAGS["SKEL_L_HAND"], {x = 0, y = 0, z = 0})
+              local has_r = rh and (rh.x ~= 0 or rh.y ~= 0)
+              local has_l = lh and (lh.x ~= 0 or lh.y ~= 0)
+              local hpt = nil
+              if msg.hand_bone == "SKEL_L_HAND" and has_l then
+                hpt = lh
+              elseif msg.hand_bone == "SKEL_R_HAND" and has_r then
+                hpt = rh
+              else
+                hpt = has_r and rh or (has_l and lh or p1)
+              end
+              -- Auto-pick hand+object pair closest to any spawned/nearby handheld object (works for both L & R hands!)
+              local cand_objs = {}
+              for _, so in ipairs(spawned_objects or {}) do
+                if safe_native("ENTITY::DOES_ENTITY_EXIST", so) then cand_objs[#cand_objs + 1] = so end
+              end
+              local near_o = vh.nearby("object", hpt, 0.80) or {}
+              for _, oent in ipairs(near_o) do cand_objs[#cand_objs + 1] = oent end
+              local hand_cands = {}
+              if msg.hand_bone == "SKEL_L_HAND" and has_l then
+                hand_cands = {lh}
+              elseif msg.hand_bone == "SKEL_R_HAND" and has_r then
+                hand_cands = {rh}
+              else
+                if has_r then hand_cands[#hand_cands + 1] = rh end
+                if has_l then hand_cands[#hand_cands + 1] = lh end
+              end
+              local best_d, best_h, best_op = 0.45, hpt, nil
+              for _, hc in ipairs(hand_cands) do
+                for _, oent in ipairs(cand_objs) do
+                  local op = safe_native("ENTITY::GET_ENTITY_COORDS", oent, true)
+                  if op then
+                    local d0 = math.sqrt((op.x-hc.x)^2 + (op.y-hc.y)^2 + (op.z-hc.z)^2)
+                    if d0 < best_d then best_d = d0; best_h = hc; best_op = op end
+                  end
                 end
               end
               if best_op then
-                center = {x = 0.5*(hpt.x + best_op.x), y = 0.5*(hpt.y + best_op.y), z = 0.5*(hpt.z + best_op.z)}
+                center = {x = 0.5*(best_h.x + best_op.x), y = 0.5*(best_h.y + best_op.y), z = 0.5*(best_h.z + best_op.z)}
+              else
+                center = hpt
               end
+            elseif msg.center == "handover_mid" and #actors_now >= 2 then
+              local h1 = safe_native("PED::GET_PED_BONE_COORDS", actors_now[1].ped, BONE_TAGS["SKEL_R_HAND"], {x = 0, y = 0, z = 0}) or safe_native("ENTITY::GET_ENTITY_COORDS", actors_now[1].ped, true) or p1
+              local h2 = safe_native("PED::GET_PED_BONE_COORDS", actors_now[2].ped, BONE_TAGS["SKEL_R_HAND"], {x = 0, y = 0, z = 0}) or safe_native("ENTITY::GET_ENTITY_COORDS", actors_now[2].ped, true) or p1
+              center = {x = 0.5*(h1.x + h2.x), y = 0.5*(h1.y + h2.y), z = 0.5*(h1.z + h2.z)}
             elseif msg.center == "duo" or msg.center == "group" then
-              local actors = active_actor_list()
+              local actors = actors_now
               local kmax = (msg.center == "duo") and math.min(2, #actors) or #actors
               if kmax >= 2 then
                 local sx, sy, sz = 0.0, 0.0, 0.0
@@ -1362,7 +1517,7 @@ local function run_agent_director_loop()
                 center = {x = sx / kmax, y = sy / kmax, z = sz / kmax}
               end
             end
-            local h = safe_native("ENTITY::GET_ENTITY_HEADING", me) or 0.0
+            local h = safe_native("ENTITY::GET_ENTITY_HEADING", focal_ped) or 0.0
             local az = msg.azim or 0.0
             local el = msg.elev or 12.0
             local d = msg.dist or 2.6
@@ -1401,6 +1556,7 @@ local function run_agent_director_loop()
           if msg.include_nearby_radius and msg.include_nearby_radius > 0 then
             local seen = {}
             for _, a in ipairs(actors) do seen[tostring(a.ped)] = true end
+            if hide_protag and me then seen[tostring(me)] = true end
             local center = cur_cam_cfg.target or safe_native("ENTITY::GET_ENTITY_COORDS", me, true)
             local near = vh.nearby("ped", center, msg.include_nearby_radius) or {}
             local max_n = msg.max_nearby or 4
