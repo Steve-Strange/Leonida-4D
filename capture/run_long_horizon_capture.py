@@ -248,6 +248,7 @@ def audit_episode_clipping(ep_dir: Path, stage_info: dict | None = None) -> dict
     wall_clipped_frames = 0
     checked_depth_frames = 0
     frames_with_prop = 0
+    frames_actors_in_view = 0
 
     for idx_f, af in enumerate(ann_files):
         a = json.loads(af.read_text(encoding="utf-8"))
@@ -256,21 +257,32 @@ def audit_episode_clipping(ep_dir: Path, stage_info: dict | None = None) -> dict
         objs = [o for o in a.get("objects", []) if int(o.get("owner_actor_id", 0) or 0) > 0]
         if objs:
             frames_with_prop += 1
+        # Check that at least 1 primary actor's torso projects cleanly inside 1920x1080 frame!
+        in_view = False
+        for ac in prim:
+            sp = ac.get("bones", {}).get("SKEL_SPINE2") or ac.get("bones", {}).get("SKEL_PELVIS")
+            if sp and sp.get("pixel_2d") and sp.get("cam_3d") and float(sp["cam_3d"][2]) < -0.25:
+                u0, v0 = float(sp["pixel_2d"][0]), float(sp["pixel_2d"][1])
+                if 0 <= u0 <= 1920 and 0 <= v0 <= 1080:
+                    in_view = True
+                    break
+        if in_view:
+            frames_actors_in_view += 1
 
         if len(prim) >= 2:
             p1, p2 = prim[0], prim[1]
             if p1.get("world_pos") and p2.get("world_pos"):
                 z_diffs.append(abs(float(p1["world_pos"][2]) - float(p2["world_pos"][2])))
             b1, b2 = p1.get("bones", {}), p2.get("bones", {})
-            t1 = [np.asarray(b1[k]["world_3d"], dtype=np.float32) for k in TORSO_BONES if k in b1 and b1[k].get("world_3d")]
-            t2 = [np.asarray(b2[k]["world_3d"], dtype=np.float32) for k in TORSO_BONES if k in b2 and b2[k].get("world_3d")]
+            t1 = [np.asarray(b1[k].get("world") or b1[k].get("world_3d"), dtype=np.float32) for k in TORSO_BONES if k in b1 and (b1[k].get("world") or b1[k].get("world_3d"))]
+            t2 = [np.asarray(b2[k].get("world") or b2[k].get("world_3d"), dtype=np.float32) for k in TORSO_BONES if k in b2 and (b2[k].get("world") or b2[k].get("world_3d"))]
             if t1 and t2:
                 dmat = np.linalg.norm(np.stack(t1)[:, None, :] - np.stack(t2)[None, :, :], axis=-1)
                 min_torso_dists.append(float(dmat.min()))
             # Check all bone pairs every 3rd frame for speed
             if idx_f % 3 == 0:
-                a1_pts = [np.asarray(v["world_3d"], dtype=np.float32) for v in b1.values() if v.get("world_3d")]
-                a2_pts = [np.asarray(v["world_3d"], dtype=np.float32) for v in b2.values() if v.get("world_3d")]
+                a1_pts = [np.asarray(v.get("world") or v.get("world_3d"), dtype=np.float32) for v in b1.values() if (v.get("world") or v.get("world_3d"))]
+                a2_pts = [np.asarray(v.get("world") or v.get("world_3d"), dtype=np.float32) for v in b2.values() if (v.get("world") or v.get("world_3d"))]
                 if a1_pts and a2_pts:
                     dm2 = np.linalg.norm(np.stack(a1_pts)[:, None, :] - np.stack(a2_pts)[None, :, :], axis=-1)
                     min_any_bone_dists.append(float(dm2.min()))
@@ -312,6 +324,7 @@ def audit_episode_clipping(ep_dir: Path, stage_info: dict | None = None) -> dict
     min_bone_m = round(min(min_any_bone_dists), 3) if min_any_bone_dists else 9.99
     wall_clip_ratio = round(wall_clipped_frames / max(1, checked_depth_frames), 4)
     prop_rate = round(frames_with_prop / max(1, len(ann_files)), 4)
+    in_frame_ratio = round(frames_actors_in_view / max(1, len(ann_files)), 4)
 
     reasons = []
     if max_z_diff > 0.45:
@@ -322,6 +335,8 @@ def audit_episode_clipping(ep_dir: Path, stage_info: dict | None = None) -> dict
         reasons.append(f"limb_overlap={min_bone_m}m")
     if wall_clip_ratio > 0.18:
         reasons.append(f"wall_clip_ratio={wall_clip_ratio:.2f}")
+    if in_frame_ratio < 0.90:
+        reasons.append(f"actors_in_frame={in_frame_ratio:.2f}")
 
     qa = {
         "qa_pass": len(reasons) == 0,
@@ -331,6 +346,7 @@ def audit_episode_clipping(ep_dir: Path, stage_info: dict | None = None) -> dict
         "min_inter_actor_torso_dist_m": min_torso_m,
         "min_inter_actor_bone_dist_m": min_bone_m,
         "wall_clip_ratio": wall_clip_ratio,
+        "actors_in_frame_ratio": in_frame_ratio,
         "checked_depth_frames": checked_depth_frames,
         "prop_active_frame_ratio": prop_rate,
         "stage_min_clearance_m": (stage_info or {}).get("min_clearance_m"),

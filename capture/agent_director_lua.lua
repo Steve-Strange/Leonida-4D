@@ -535,12 +535,15 @@ local function create_rig_cam(pos, target, fov)
 end
 
 local function move_rig_cam(pos, target, fov, roll_deg)
-  if not active_cam then
+  if (not active_cam) or (not safe_native("CAM::DOES_CAM_EXIST", active_cam)) then
+    active_cam = nil
     create_rig_cam(pos, target, fov)
   else
     safe_native("CAM::SET_CAM_COORD", active_cam, pos, false)
     safe_native("CAM::SET_CAM_FOV", active_cam, fov)
     safe_native("CAM::POINT_CAM_AT_COORD", active_cam, target)
+    safe_native("CAM::SET_CAM_ACTIVE", active_cam, true)
+    safe_native("CAM::RENDER_SCRIPT_CAMS", true, false, 0, true, false, 0)
   end
   if active_cam and roll_deg and math.abs(roll_deg) > 0.05 then
     wait_frames(2)
@@ -1904,6 +1907,14 @@ local function run_agent_director_loop()
           local actors = active_actor_list()
           local captured = 0
           for fi = 1, num_frames do
+            -- Self-heal script camera if game idle/intro camera ever attempted to take over!
+            if cur_cam_cfg and cur_cam_cfg.pos and cur_cam_cfg.target then
+              local cam_ok = active_cam and safe_native("CAM::DOES_CAM_EXIST", active_cam) and safe_native("CAM::IS_CAM_RENDERING", active_cam)
+              if not cam_ok then
+                move_rig_cam(cur_cam_cfg.pos, cur_cam_cfg.target, cur_cam_cfg.fov or 45.0, cur_cam_cfg.roll_deg or 0.0)
+                wait_frames(4)
+              end
+            end
             local prefix = string.format("%s_f%03d", msg.prefix or "b", fi)
             local meta = build_frame_meta(seq_name, msg.label or "dynamic_burst", cur_cam_cfg, actors)
             local ok_s, _ = trigger_and_wait_capture("full", out_dir, prefix, meta)
