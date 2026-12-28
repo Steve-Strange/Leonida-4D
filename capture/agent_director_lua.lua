@@ -623,10 +623,56 @@ local function safe_orbit_position(center, heading_rad, azim_deg, elev_deg, dist
   return orbit_position(center, heading_rad, azim_deg, elev_deg + 18.0, dist_m), true
 end
 
-local function play_scenario(ped, hash)
+local function play_scenario(ped, hash, play_enter)
   safe_native("TASK::CLEAR_PED_TASKS", ped, true, false)
   local h = safe_native("ENTITY::GET_ENTITY_HEADING", ped) or 0.0
-  safe_native("TASK::TASK_START_SCENARIO_IN_PLACE_HASH", ped, hash, -1, true, 0, h, false)
+  local do_enter = (play_enter ~= false)
+  safe_native("TASK::TASK_START_SCENARIO_IN_PLACE_HASH", ped, hash, -1, do_enter, 0, h, false)
+end
+
+-- Anatomical 15-bone finger-wrap presets (degrees) for authentic hand-object grasp curvature via vh.bones
+local function apply_finger_grasp(ped, hand_side, archetype)
+  local pfx = (hand_side == "L") and "SKEL_L_FINGER" or "SKEL_R_FINGER"
+  local s = (hand_side == "L") and 1.0 or 1.0
+  local curl_base, curl_mid, curl_tip, thumb_curl = 34.0, 48.0, 32.0, 26.0
+  if archetype == "palm_flat" then
+    curl_base, curl_mid, curl_tip, thumb_curl = 14.0, 18.0, 12.0, 16.0
+  elseif archetype == "bimanual_box" then
+    curl_base, curl_mid, curl_tip, thumb_curl = 20.0, 28.0, 20.0, 22.0
+  elseif archetype == "tool_handle" then
+    curl_base, curl_mid, curl_tip, thumb_curl = 42.0, 58.0, 38.0, 30.0
+  elseif archetype == "hanging_carry" then
+    curl_base, curl_mid, curl_tip, thumb_curl = 48.0, 62.0, 42.0, 24.0
+  elseif archetype == "long_shaft" then
+    curl_base, curl_mid, curl_tip, thumb_curl = 38.0, 52.0, 34.0, 28.0
+  end
+  local blist = {
+    {bone = pfx .. "00", rot = {0.0, 14.0 * s, thumb_curl}},
+    {bone = pfx .. "01", rot = {0.0, 6.0 * s, thumb_curl * 1.1}},
+    {bone = pfx .. "02", rot = {0.0, 0.0, thumb_curl * 0.8}},
+  }
+  for fi = 1, 4 do
+    local f_scale = (fi == 1 and archetype == "tool_handle") and 0.72 or (0.95 + 0.06 * fi)
+    blist[#blist + 1] = {bone = pfx .. tostring(fi) .. "0", rot = {0.0, 0.0, curl_base * f_scale}}
+    blist[#blist + 1] = {bone = pfx .. tostring(fi) .. "1", rot = {0.0, 0.0, curl_mid * f_scale}}
+    blist[#blist + 1] = {bone = pfx .. tostring(fi) .. "2", rot = {0.0, 0.0, curl_tip * f_scale}}
+  end
+  return pcall(vh.bones, ped, blist)
+end
+
+-- Check whether a ped currently has any engine-spawned scenario/attached prop in hand
+local function find_ped_attached_prop(ped)
+  local pos = safe_native("ENTITY::GET_ENTITY_COORDS", ped, true)
+  if not pos then return nil end
+  local near_o = vh.nearby("object", pos, 1.8) or {}
+  local ped_s = tostring(ped)
+  for _, o in ipairs(near_o) do
+    local att = safe_native("ENTITY::GET_ENTITY_ATTACHED_TO", o)
+    if att and att ~= 0 and tostring(att) == ped_s then
+      return o
+    end
+  end
+  return nil
 end
 
 local function play_clip(ped, dict, clip, loop)
@@ -1368,14 +1414,58 @@ local function run_agent_director_loop()
             reply(msg.cmd_id, done ~= nil, {done = done, refused = refused})
           end
 
+        elseif cmd == "ik_reach" then
+          local entry = role_map[msg.actor or ""]
+          if not entry or not safe_native("ENTITY::DOES_ENTITY_EXIST", entry.ped) then
+            reply(msg.cmd_id, false, {error = "unknown actor"})
+          else
+            local ped = entry.ped
+            local ik_idx = (msg.arm == "L") and 3 or 4 -- RAGE IK: 3=LeftArm, 4=RightArm
+            local tgt_ent = 0
+            local tgt_bone = 0
+            if msg.target_prop and prop_map[msg.target_prop] and safe_native("ENTITY::DOES_ENTITY_EXIST", prop_map[msg.target_prop]) then
+              tgt_ent = prop_map[msg.target_prop]
+            elseif msg.target_actor and role_map[msg.target_actor] then
+              tgt_ent = role_map[msg.target_actor].ped
+              local tb = msg.target_bone or "SKEL_R_HAND"
+              tgt_bone = BONE_TAGS[tb] or bone_tag(tb)
+            end
+            local off = msg.offset or {0.0, 0.0, 0.0}
+            local flags = msg.flags or 1
+            local blend_in = msg.blend_in_ms or 350
+            local blend_out = msg.blend_out_ms or 450
+            if tgt_ent ~= 0 then
+              safe_native("PED::SET_IK_TARGET", ped, ik_idx, tgt_ent, tgt_bone,
+                {x = off[1], y = off[2], z = off[3]}, flags, blend_in, blend_out)
+            end
+            if msg.wait_frames and msg.wait_frames > 0 then wait_frames(msg.wait_frames) end
+            reply(msg.cmd_id, tgt_ent ~= 0, {actor = entry.role, arm = msg.arm or "R", ik_idx = ik_idx})
+          end
+
+        elseif cmd == "finger_grasp" then
+          local entry = role_map[msg.actor or ""]
+          if not entry or not safe_native("ENTITY::DOES_ENTITY_EXIST", entry.ped) then
+            reply(msg.cmd_id, false, {error = "unknown actor"})
+          elseif msg.clear then
+            pcall(vh.bone_rotation_clear, entry.ped)
+            wait_frames(3)
+            reply(msg.cmd_id, true, {actor = entry.role, cleared = true})
+          else
+            local side = (msg.hand == "L" or msg.bone == "SKEL_L_HAND") and "L" or "R"
+            local ok_f, done_f = apply_finger_grasp(entry.ped, side, msg.archetype or "cylinder_wrap")
+            wait_frames(4)
+            reply(msg.cmd_id, ok_f == true, {actor = entry.role, hand = side, archetype = msg.archetype or "cylinder_wrap", done = done_f})
+          end
+
         elseif cmd == "action" then
           local entry = role_map[msg.actor or "protagonist"]
           if not entry or not safe_native("ENTITY::DOES_ENTITY_EXIST", entry.ped) then
             reply(msg.cmd_id, false, {error = "unknown actor"})
           else
             local ok_act = true
+            local spawned_prop_name = nil
             if msg.scenario then
-              play_scenario(entry.ped, msg.scenario)
+              play_scenario(entry.ped, msg.scenario, msg.play_enter)
             elseif msg.dict and msg.clip then
               ok_act = play_clip(entry.ped, msg.dict, msg.clip, msg.loop ~= false)
             elseif msg.combat_target and role_map[msg.combat_target] then
@@ -1385,8 +1475,27 @@ local function run_agent_director_loop()
             elseif msg.face_actor and role_map[msg.face_actor] then
               safe_native("TASK::TASK_TURN_PED_TO_FACE_ENTITY", entry.ped, role_map[msg.face_actor].ped, 1500, 0.0, 0.0, 0.0)
             end
-            wait_frames(msg.wait_frames or 45)
-            reply(msg.cmd_id, ok_act, {actor = entry.role})
+            if msg.wait_for_prop and msg.scenario then
+              -- Wait dynamically until Rockstar's scenario engine spawns & attaches the real native prop into the ped's hand!
+              local max_w = msg.max_wait_frames or 150
+              local found_o = nil
+              for _ = 1, max_w do
+                vh.wait(0)
+                found_o = find_ped_attached_prop(entry.ped)
+                if found_o then break end
+              end
+              if found_o then
+                local mk = vh.model_key(found_o)
+                spawned_prop_name = (mk and vh.model_name(mk)) or "scenario_prop"
+                -- Let the scenario progress cleanly into peak active hand-object manipulation!
+                wait_frames(msg.settle_frames or 32)
+              else
+                wait_frames(msg.settle_frames or 25)
+              end
+            elseif msg.wait_frames == nil or msg.wait_frames > 0 then
+              wait_frames(msg.wait_frames or 45)
+            end
+            reply(msg.cmd_id, ok_act, {actor = entry.role, native_prop = spawned_prop_name})
           end
 
         elseif cmd == "cam" then
@@ -1470,12 +1579,12 @@ local function run_agent_director_loop()
               else
                 hpt = has_r and rh or (has_l and lh or p1)
               end
-              -- Auto-pick hand+object pair closest to any spawned/nearby handheld object (works for both L & R hands!)
+              -- Auto-pick hand+object pair closest to any spawned/attached/nearby handheld object (works for BOTH native scenario props & explicit props on L/R hands!)
               local cand_objs = {}
               for _, so in ipairs(spawned_objects or {}) do
                 if safe_native("ENTITY::DOES_ENTITY_EXIST", so) then cand_objs[#cand_objs + 1] = so end
               end
-              local near_o = vh.nearby("object", hpt, 0.80) or {}
+              local near_o = vh.nearby("object", p1, 1.50) or {}
               for _, oent in ipairs(near_o) do cand_objs[#cand_objs + 1] = oent end
               local hand_cands = {}
               if msg.hand_bone == "SKEL_L_HAND" and has_l then
@@ -1487,12 +1596,15 @@ local function run_agent_director_loop()
                 if has_l then hand_cands[#hand_cands + 1] = lh end
               end
               local best_d, best_h, best_op = 0.45, hpt, nil
+              local focal_s = tostring(focal_ped)
               for _, hc in ipairs(hand_cands) do
                 for _, oent in ipairs(cand_objs) do
                   local op = safe_native("ENTITY::GET_ENTITY_COORDS", oent, true)
                   if op then
                     local d0 = math.sqrt((op.x-hc.x)^2 + (op.y-hc.y)^2 + (op.z-hc.z)^2)
-                    if d0 < best_d then best_d = d0; best_h = hc; best_op = op end
+                    local att = safe_native("ENTITY::GET_ENTITY_ATTACHED_TO", oent)
+                    local bonus = (att and att ~= 0 and tostring(att) == focal_s) and -0.15 or 0.0
+                    if (d0 + bonus) < best_d and d0 < 0.55 then best_d = d0 + bonus; best_h = hc; best_op = op end
                   end
                 end
               end

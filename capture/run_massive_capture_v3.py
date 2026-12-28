@@ -2,7 +2,7 @@
 r"""
 Leonida-4D v3 Massive Diversity, Gloved/Skin-Diverse Hands, Multi-Prop & Collaborative Task-Flow Capture Daemon.
 
-Directly implements all 3 expansion priorities on top of .\data\leonida4d_hdd (14.7 TB free):
+Directly implements all 3 expansion priorities on top of D:\GTA6-MV-Bench (14.7 TB free):
   1. Ped, Skin-Tone, Body-Morphology & Gloved-Hand Generalization:
      - Uses 130 verified diverse GTA VI peds (74 gloved trades/medical/riders/chefs + 56 skin-tone/elderly/heavy/athlete peds)
        across 70 verified dry indoor/semi-indoor/outdoor Leonida locations x 7 lighting regimes.
@@ -20,7 +20,7 @@ Directly implements all 3 expansion priorities on top of .\data\leonida4d_hdd (1
        camera, synchronized EGO+EXO keyframes, 42-landmark contact physics, and automatic sync to 50901 Desktop Showcase!
 
 100% safe_everyday_hoi (ZERO weapons, ZERO firearms, ZERO violence).
-Graceful stop: create .\data\leonida4d_hdd\STOP_CAPTURE.txt anytime.
+Graceful stop: create D:\GTA6-MV-Bench\STOP_CAPTURE.txt anytime.
 """
 import argparse
 import concurrent.futures
@@ -39,11 +39,11 @@ from stitch_cubemap_hdri import stitch_one_hdri
 from run_continuous_capture import LIGHTING_PRESETS, E01_04_RIG, CUBE15_RIG, free_gb, append_index_rows
 from run_massive_capture_v2 import DarnerSession, MACRO_16_VIEWS
 
-RC_ROOT = Path(r".\capture_runtime")
+RC_ROOT = Path(r"E:\Games\GTA6-VIctory\ResearchCapture")
 CATALOG_PATH = RC_ROOT / "leonida_v3_diversity_catalog.json"
-OPEN_EXTRACTION = Path(r"..\extraction")
+OPEN_EXTRACTION = Path(r"E:\Games\GTA6-VIctory\OpenRelease\Leonida-4D\extraction")
 SCRATCH_ROOT = RC_ROOT / "raw_scratch"
-HDD_ROOT = Path(r".\data\leonida4d_hdd")
+HDD_ROOT = Path(r"D:\GTA6-MV-Bench")
 HDD_DATASET = HDD_ROOT / "dataset"
 HDD_EPISODES = HDD_ROOT / "episodes"
 HDD_MACRO = HDD_ROOT / "macro_scans"
@@ -68,7 +68,7 @@ GRASP_ARCH = CAT["grasp_attach_archetypes"]
 LOCATIONS_70 = CAT["expanded_locations"]
 OPEN_VENUE_CATS = {
     "plaza", "hotel_plaza", "mall_plaza", "office_plaza", "park_nature", "park_zoo",
-    "dock_marina", "dock_cargo", "sports_park", "stadium", "farm_rural",
+    "dock_marina", "dock_cargo", "farm_rural",
     "airport_terminal", "airport_hangar", "construction_site", "beach_market",
     "cafe_bistro", "warehouse", "warehouse_freight", "hotel",
 }
@@ -78,6 +78,10 @@ FALLBACK_VERIFIED_PROPS = [
     "prop_am_tool_spanner_01a", "prop_am_book_architecture_01a", "prop_am_camera_video_01a",
 ]
 SCENARIOS_59 = CAT["collaborative_tasks_and_animations"]["verified_prop_spawning_scenarios"]
+PROP_SCENARIOS_NATIVE = [
+    s for s in SCENARIOS_59
+    if s.get("category") != "social_neutral" and s.get("slug") not in ("stand_squats", "stretch_arms")
+] or SCENARIOS_59
 _RAW_GESTURES = CAT["collaborative_tasks_and_animations"]["verified_standing_gestures"]
 if isinstance(_RAW_GESTURES, dict):
     GESTURES_20 = [
@@ -89,79 +93,109 @@ else:
     GESTURES_20 = list(_RAW_GESTURES)
 CARRY_DICTS = CAT["collaborative_tasks_and_animations"]["verified_atlas_carry_and_work_dicts"]
 
-# 6 End-to-End Multi-Stage Collaborative Task Flows (approach -> handover/transfer_prop -> shared-space co-work -> wrap-up)
+# Strict semantic binding between prop categories and real Rockstar-programmed carry/pickup/putdown clips
+CAT_TO_MATCHED_CLIPS = {
+    "boxes_bags_containers": [d for d in CARRY_DICTS if any(k in d for k in ("@box@", "@sack@"))] or CARRY_DICTS[:3],
+    "drinkware": [d for d in CARRY_DICTS if any(k in d for k in ("@drink@", "@proteinshaker@"))] or CARRY_DICTS[:3],
+    "smartphones_tech": [d for d in CARRY_DICTS if any(k in d for k in ("@tablet@", "@scanner@"))] or CARRY_DICTS[:3],
+    "hand_tools": [d for d in CARRY_DICTS if any(k in d for k in ("@drill@", "@hammer@", "@jackhammer@"))] or CARRY_DICTS[:3],
+    "cleaning_garden": [d for d in CARRY_DICTS if any(k in d for k in ("@broom", "@spray", "@rag@", "@rake@", "@wateringcan@", "@leafblower@", "@grabberarm@"))] or CARRY_DICTS[:3],
+    "food_dining": [d for d in CARRY_DICTS if any(k in d for k in ("@drink@", "@box@"))] or CARRY_DICTS[:3],
+    "sports_recreation": [d for d in CARRY_DICTS if any(k in d for k in ("@dumbbell@", "@golf", "@proteinshaker@"))] or CARRY_DICTS[:3],
+    "office_stationery": [d for d in CARRY_DICTS if any(k in d for k in ("@clipboard@", "@magazine@", "@tablet@"))] or CARRY_DICTS[:3],
+    "cameras_audio": [d for d in CARRY_DICTS if any(k in d for k in ("@scanner@", "@tablet@", "@clipboard@"))] or CARRY_DICTS[:3],
+}
+
+# 8 End-to-End Programmed Task-Flow & IK-Converged Handover Flows (rotated cleanly via idx // 2!)
 COLLAB_FLOWS = [
+    # --- 4 PURE ROCKSTAR-PROGRAMMED LIVE INTERACTION DUOS (100% Native Finger Mocap, 0 Fake Props!) ---
     {
-        "slug": "collab_parcel_box_handover",
-        "intent": "safe_everyday_hoi:bimanual_parcel_handover",
-        "stratum_1": "gloved_trades_industrial",
-        "stratum_2": "cultural_skin_tone_everyday",
-        "prop_cat": "boxes_bags_containers",
-        "archetype": "bimanual_box",
-        "handover": True,
-        "a1_work_scens": ["0x0640E99C", "0x3F26A639"],
-        "a2_recv_scens": ["0xA98783F1", "0xD5BA327D"],
-        "venue_hint": ("warehouse", "market", "dock", "plaza", "office"),
-    },
-    {
-        "slug": "collab_gloved_workshop_tool_pass",
-        "intent": "safe_everyday_hoi:gloved_workshop_tool_handover",
+        "slug": "prog_workshop_drill_hammer_putdown",
+        "mode": "programmed_live",
+        "intent": "safe_everyday_hoi:programmed_workshop_drill_hammer",
         "stratum_1": "gloved_trades_industrial",
         "stratum_2": "gloved_trades_industrial",
-        "prop_cat": "hand_tools",
-        "archetype": "tool_handle",
-        "handover": True,
-        "a1_work_scens": ["0xE6B0D2C7", "0x538F9B3A"],
-        "a2_recv_scens": ["0xD5BA327D", "0x671519D0"],
-        "venue_hint": ("workshop", "garage", "construction", "boatworks"),
+        "a1_phase1_scen": (0x4EDF0519, "drill_wall"),
+        "a2_phase1_scen": (0x9315BEAD, "hammer_wall"),
+        "a1_phase2_scen": (0x99ABDB12, "carry_putdown_drill"),
+        "a2_phase2_scen": (0x07402B8A, "carry_putdown_hammer"),
     },
     {
-        "slug": "collab_cafe_drink_serve_and_sip",
-        "intent": "safe_everyday_hoi:cafe_beverage_serve_handover",
+        "slug": "collab_cafe_coffee_ik_handover",
+        "mode": "ik_handover",
+        "intent": "safe_everyday_hoi:ik_cafe_coffee_handover",
         "stratum_1": "gloved_medical_food_service",
         "stratum_2": "elderly_seniors",
         "prop_cat": "drinkware",
         "archetype": "cylinder_wrap",
-        "handover": True,
-        "a1_work_scens": ["0x81C83F71", "0xA268B071"],
-        "a2_recv_scens": ["0x81C83F71", "0xF7356024"],
-        "venue_hint": ("cafe", "bakery", "bar", "hotel", "beach"),
+        "pickup_dict": "ambient@scenarios@carry@pickup@drink@onbar@female_a@average@base",
+        "post_use_scen": (0x68AA60CB, "stand_drink"),
     },
     {
-        "slug": "collab_office_tablet_clipboard_review",
-        "intent": "safe_everyday_hoi:shared_tablet_inspection",
+        "slug": "prog_warehouse_box_pickup_scan_putdown",
+        "mode": "programmed_live",
+        "intent": "safe_everyday_hoi:programmed_warehouse_logistics",
+        "stratum_1": "gloved_trades_industrial",
+        "stratum_2": "cultural_skin_tone_everyday",
+        "a1_phase1_scen": (0x779AF551, "carry_pickup_box"),
+        "a2_phase1_scen": (0x06F53FB5, "scan_warehouse_box"),
+        "a1_phase2_scen": (0x3B0545B0, "carry_putdown_box"),
+        "a2_phase2_scen": (0xD5BA327D, "clipboard_inventory"),
+    },
+    {
+        "slug": "collab_workshop_tool_ik_handover",
+        "mode": "ik_handover",
+        "intent": "safe_everyday_hoi:ik_gloved_tool_handover",
+        "stratum_1": "gloved_trades_industrial",
+        "stratum_2": "gloved_trades_industrial",
+        "prop_cat": "hand_tools",
+        "archetype": "tool_handle",
+        "pickup_dict": "ambient@scenarios@carry@pickup@drill@ground@male_a@average@base",
+        "post_use_scen": (0x4EDF0519, "drill_wall"),
+    },
+    {
+        "slug": "prog_cafe_drink_sandwich_bimanual",
+        "mode": "programmed_live",
+        "intent": "safe_everyday_hoi:programmed_cafe_bimanual_dining",
+        "stratum_1": "gloved_medical_food_service",
+        "stratum_2": "cultural_skin_tone_everyday",
+        "a1_phase1_scen": (0xF65E45FB, "stand_drink_cellphone"),
+        "a2_phase1_scen": (0xA399EA23, "stand_eat_sandwich"),
+        "a1_phase2_scen": (0x08DA83F6, "carry_putdown_drink_table"),
+        "a2_phase2_scen": (0x966B6182, "selfie_phone"),
+    },
+    {
+        "slug": "collab_office_clipboard_ik_handover",
+        "mode": "ik_handover",
+        "intent": "safe_everyday_hoi:ik_office_clipboard_handover",
         "stratum_1": "cultural_skin_tone_everyday",
         "stratum_2": "body_morphology_diverse",
         "prop_cat": "office_stationery",
         "archetype": "palm_flat",
-        "handover": True,
-        "a1_work_scens": ["0xD5BA327D", "0x671519D0"],
-        "a2_recv_scens": ["0xA399EA23", "0xA98783F1"],
-        "venue_hint": ("office", "bank", "hospital", "plaza", "airport"),
+        "pickup_dict": "ambient@scenarios@carry@pickup@clipboard@male_a@average@base",
+        "post_use_scen": (0xD5BA327D, "clipboard_inventory"),
     },
     {
-        "slug": "collab_shared_space_cleaning_team",
-        "intent": "safe_everyday_hoi:shared_space_cleaning_collab",
+        "slug": "prog_cleaning_spray_dustpan_mop_crew",
+        "mode": "programmed_live",
+        "intent": "safe_everyday_hoi:programmed_cleaning_crew_collab",
         "stratum_1": "gloved_trades_industrial",
         "stratum_2": "gloved_medical_food_service",
-        "prop_cat": "cleaning_garden",
-        "archetype": "long_shaft",
-        "handover": False,
-        "a1_work_scens": ["0x9A81E04C", "0x54DA6F27"],
-        "a2_recv_scens": ["0xC99F5F6D", "0x6886C0E5"],
-        "venue_hint": ("park", "plaza", "hotel", "market", "laundromat"),
+        "a1_phase1_scen": (0x36D38CE5, "clean_counter_spraybottle"),
+        "a2_phase1_scen": (0x5D59F505, "sweep_dustpan"),
+        "a1_phase2_scen": (0x5A9D66A8, "carry_putdown_spraybottlerag"),
+        "a2_phase2_scen": (0x2BAB131E, "mop_floor"),
     },
     {
-        "slug": "collab_gym_partner_hydrate_handover",
-        "intent": "safe_everyday_hoi:gym_partner_bottle_handover",
-        "stratum_1": "fitness_athletes",
-        "stratum_2": "gloved_sports_riders_patrol",
-        "prop_cat": "sports_recreation",
-        "archetype": "cylinder_wrap",
-        "handover": True,
-        "a1_work_scens": ["0x240964F6", "0x966B6182"],
-        "a2_recv_scens": ["0x81C83F71", "0xF7356024"],
-        "venue_hint": ("gym", "beach", "park", "stadium"),
+        "slug": "collab_parcel_box_ik_handover",
+        "mode": "ik_handover",
+        "intent": "safe_everyday_hoi:ik_parcel_box_handover",
+        "stratum_1": "gloved_trades_industrial",
+        "stratum_2": "fitness_athletes",
+        "prop_cat": "boxes_bags_containers",
+        "archetype": "bimanual_box",
+        "pickup_dict": "ambient@scenarios@carry@pickup@box@1@male_a@average@base",
+        "post_use_scen": (0x3B0545B0, "carry_putdown_box"),
     },
 ]
 
@@ -185,22 +219,13 @@ def attach_preset_for(prop: dict, bone: str = "SKEL_R_HAND") -> tuple[list[float
     return list(preset["pos_offset_m"]), list(preset["rot_deg"])
 
 
-def play_random_active_motion(rng: random.Random, actor: str, prop: dict, wait_frames: int = 30):
-    """Trigger real active arm/body motion matching the prop's grasp archetype (never static T-pose!)."""
-    mode = rng.choice(["scenario", "carry_clip", "gesture"])
-    if mode == "scenario" and SCENARIOS_59:
-        sc = rng.choice(SCENARIOS_59)
-        return send_cmd({"cmd": "action", "actor": actor, "scenario": int(sc["hash_int"]), "wait_frames": wait_frames}), f"scen:{sc['slug']}"
-    if mode == "carry_clip" and CARRY_DICTS:
-        d = rng.choice(CARRY_DICTS)
-        dict_name = d["dict"] if isinstance(d, dict) else str(d)
-        clip_name = d.get("clip", "base") if isinstance(d, dict) else "base"
-        short = dict_name.replace("ambient@scenarios@", "").replace("@base", "").replace("@", "_")[:32]
-        return send_cmd({"cmd": "action", "actor": actor, "dict": dict_name, "clip": clip_name, "wait_frames": wait_frames}), f"clip:{short}"
-    if GESTURES_20:
-        g = rng.choice(GESTURES_20)
-        return send_cmd({"cmd": "action", "actor": actor, "dict": g["dict"], "clip": g["clip"], "wait_frames": wait_frames}), f"gest:{g['clip'][:24]}"
-    return send_cmd({"cmd": "action", "actor": actor, "scenario": 0x966B6182, "wait_frames": wait_frames}), "scen:selfie"
+def play_matched_prop_motion(rng: random.Random, actor: str, prop: dict, wait_frames: int = 28):
+    """Play a semantically matched Rockstar-programmed carry/pickup/putdown clip for the given prop category."""
+    cat = prop.get("category", "boxes_bags_containers")
+    pool_dicts = CAT_TO_MATCHED_CLIPS.get(cat) or CARRY_DICTS
+    dict_name = rng.choice(pool_dicts)
+    short = dict_name.replace("ambient@scenarios@", "").replace("@base", "").replace("@", "_")[:32]
+    return send_cmd({"cmd": "action", "actor": actor, "dict": dict_name, "clip": "base", "wait_frames": wait_frames}), f"clip:{short}"
 
 
 def _decode_job(raw_seq_dir: Path, dst_root: Path, append_idx: bool, is_episode: bool, ep_mp4_path: Path | None, refresh_showcase: bool):
@@ -222,128 +247,153 @@ def _decode_job(raw_seq_dir: Path, dst_root: Path, append_idx: bool, is_episode:
 
 
 def run_collaborative_episode(idx: int, loc: dict, lt_name: str, rng: random.Random, pool, pending_futs: list, stats: dict):
-    """Capture a full 48-56f two-person collaborative task flow with real walk-up, handover transfer_prop & shared work!"""
-    flow = COLLAB_FLOWS[idx % len(COLLAB_FLOWS)]
+    """Capture a full 47-52f authentic Rockstar-programmed task-flow or IK-converged two-person handover episode!"""
+    flow = COLLAB_FLOWS[(idx // 2) % len(COLLAB_FLOWS)]
     ep_seq = f"v3ep{idx:03d}_{flow['slug']}_{lt_name}"
     if (HDD_EPISODES / ep_seq / "annotations").exists():
         return
 
     ped1 = pick_ped(rng, flow["stratum_1"])
     ped2 = pick_ped(rng, flow["stratum_2"])
-    prop1 = pick_prop(rng, flow["prop_cat"])
-    prop2 = pick_prop(rng, "smartphones_tech" if flow["prop_cat"] != "smartphones_tech" else "office_stationery")
-    bone1 = rng.choice(["SKEL_R_HAND", "SKEL_L_HAND"])
-    bone2 = "SKEL_R_HAND" if bone1 == "SKEL_L_HAND" else rng.choice(["SKEL_R_HAND", "SKEL_L_HAND"])
-    pos1, rot1 = attach_preset_for(prop1, bone1)
-    pos2, rot2 = attach_preset_for(prop1, bone2)
 
-    # Use wide open venue for unobstructed two-person walking approach + handover framing!
-    ep_loc = loc if loc.get("venue_category") in OPEN_VENUE_CATS else OPEN_COLLAB_LOCS[idx % len(OPEN_COLLAB_LOCS)]
+    # Use strictly flat open venue (plaza/courtyard/park/warehouse/dock — zero stairs!)
+    ep_loc = loc if loc.get("venue_category") in OPEN_VENUE_CATS else OPEN_COLLAB_LOCS[(idx // 2) % len(OPEN_COLLAB_LOCS)]
     if ep_loc["slug"] != loc["slug"]:
         send_cmd({"cmd": "teleport", "pos": list(ep_loc["pos"]), "use_pavement": True, "heading_deg": rng.choice([0.0, 90.0, 180.0, 270.0])}, timeout_s=120.0)
 
-    print(f"  [V3 COLLAB TASK FLOW] {ep_seq} @ {ep_loc['slug']} | A1={ped1['model_name']}({ped1['stratum']}) -> A2={ped2['model_name']}({ped2['stratum']}) | prop={prop1['model_name']} ({bone1}->{bone2})", flush=True)
-
     send_cmd({"cmd": "clear_npcs"})
     send_cmd({"cmd": "hide_protagonist", "on": True})
-    # Spawn two diverse/gloved focal actors 1.85m apart facing each other on verified flat ground!
-    sp1 = send_cmd({"cmd": "spawn", "role": "actor_1", "model": ped1["model_name"], "offset": [-0.80, 1.30, 0.0], "heading_offset_deg": -90.0, "face_player": False})
-    sp2 = send_cmd({"cmd": "spawn", "role": "actor_2", "model": ped2["model_name"], "offset": [0.90, 1.30, 0.0], "face_actor": "actor_1", "face_player": False})
+    sep_x = 0.65 if flow["mode"] == "programmed_live" else 0.80
+    sp1 = send_cmd({"cmd": "spawn", "role": "actor_1", "model": ped1["model_name"], "offset": [-sep_x, 1.30, 0.0], "heading_offset_deg": -80.0, "face_player": False})
+    sp2 = send_cmd({"cmd": "spawn", "role": "actor_2", "model": ped2["model_name"], "offset": [sep_x + 0.08, 1.30, 0.0], "face_actor": "actor_1", "face_player": False})
     p1_z = (sp1.get("pos") or [0, 0, 0])[2]
     p2_z = (sp2.get("pos") or [0, 0, 0])[2]
-    if abs(p1_z - p2_z) > 1.0:
-        # Fallback: re-teleport to guaranteed-open plaza & respawn inline on flat sidewalk
-        fb_loc = OPEN_COLLAB_LOCS[(idx + 3) % len(OPEN_COLLAB_LOCS)]
+    if abs(p1_z - p2_z) > 0.65:
+        fb_loc = OPEN_COLLAB_LOCS[((idx // 2) + 3) % len(OPEN_COLLAB_LOCS)]
         ep_loc = fb_loc
         send_cmd({"cmd": "clear_npcs"})
         send_cmd({"cmd": "teleport", "pos": list(fb_loc["pos"]), "use_pavement": True, "heading_deg": 0.0}, timeout_s=120.0)
         send_cmd({"cmd": "hide_protagonist", "on": True})
         send_cmd({"cmd": "spawn", "role": "actor_1", "model": ped1["model_name"], "offset": [0.0, 0.90, 0.0], "heading_offset_deg": 0.0, "face_player": False})
-        send_cmd({"cmd": "spawn", "role": "actor_2", "model": ped2["model_name"], "offset": [0.0, 2.55, 0.0], "face_actor": "actor_1", "face_player": False})
-    send_cmd({"cmd": "action", "actor": "actor_1", "face_actor": "actor_2", "wait_frames": 10})
+        send_cmd({"cmd": "spawn", "role": "actor_2", "model": ped2["model_name"], "offset": [0.0, 2.35, 0.0], "face_actor": "actor_1", "face_player": False})
+    send_cmd({"cmd": "action", "actor": "actor_1", "face_actor": "actor_2", "wait_frames": 8})
 
-    # Attach real physical prop1 to Actor 1's hand (auto-fallback to verified prop if model fails to stream!)
-    obj_resp = send_cmd({
-        "cmd": "object", "prop_id": "main_prop", "model": prop1["model_name"],
-        "attach_actor": "actor_1", "attach_bone": bone1, "attach_pos": pos1, "attach_rot": rot1,
-    })
-    if not obj_resp.get("ok"):
-        fb_m = FALLBACK_VERIFIED_PROPS[idx % len(FALLBACK_VERIFIED_PROPS)]
-        print(f"  [INFO] Fallback prop {prop1['model_name']} -> {fb_m}", flush=True)
-        prop1 = dict(prop1, model_name=fb_m)
+    if flow["mode"] == "programmed_live":
+        # === 100% PURE ROCKSTAR-PROGRAMMED LIVE INTERACTION MOTION (ENTER -> ACTIVE MANIP -> PUTDOWN, 0 FAKE PROPS!) ===
+        h1a, s1a = flow["a1_phase1_scen"]
+        h2a, s2a = flow["a2_phase1_scen"]
+        h1b, s1b = flow["a1_phase2_scen"]
+        h2b, s2b = flow["a2_phase2_scen"]
+        print(f"  [V3.5 PROGRAMMED LIVE HOI] {ep_seq} @ {ep_loc['slug']} | A1={ped1['model_name']}({s1a}->{s1b}) + A2={ped2['model_name']}({s2a}->{s2b})", flush=True)
+
         send_cmd({
-            "cmd": "object", "prop_id": "main_prop", "model": fb_m,
+            "cmd": "cam", "mode": "orbit", "center": "duo", "focal_actor": "actor_1",
+            "azim": 20.0, "elev": 14.0, "dist": 2.25, "z_off": 0.14, "fov": 45.0,
+            "cam_tag": "exo_prog_wide", "scene_tag": ep_loc["slug"], "lighting_tag": lt_name,
+        })
+        # PHASE 1: Live Rockstar-programmed ENTER + prop spawn + finger wrap!
+        send_cmd({"cmd": "set_intent", "actor": "actor_1", "intent": flow["intent"], "task": ep_seq, "sub_phase": f"01_enter_{s1a}", "control_cmd": f"NATIVE_SCENARIO({s1a})"})
+        send_cmd({"cmd": "set_intent", "actor": "actor_2", "intent": flow["intent"], "task": ep_seq, "sub_phase": f"01_enter_{s2a}", "control_cmd": f"NATIVE_SCENARIO({s2a})"})
+        send_cmd({"cmd": "action", "actor": "actor_1", "scenario": h1a, "play_enter": True, "wait_frames": 0})
+        send_cmd({"cmd": "action", "actor": "actor_2", "scenario": h2a, "play_enter": True, "wait_frames": 0})
+        send_cmd({"cmd": "shoot_burst", "seq": ep_seq, "prefix": "01_enter_grasp", "label": f"enter_{s1a}+{s2a}", "scene_tag": ep_loc["slug"], "lighting_tag": lt_name, "num_frames": 14, "stride_frames": 4, "raw_root": str(SCRATCH_ROOT)}, timeout_s=180.0)
+
+        # PHASE 2: Closer framing on peak programmed hand-object manipulation!
+        send_cmd({
+            "cmd": "cam", "mode": "orbit", "center": "handover_mid", "focal_actor": "actor_1",
+            "azim": 30.0, "elev": 12.0, "dist": 1.65, "z_off": 0.08, "fov": 43.0,
+            "cam_tag": "exo_prog_close", "scene_tag": ep_loc["slug"], "lighting_tag": lt_name,
+        })
+        send_cmd({"cmd": "set_intent", "actor": "actor_1", "intent": flow["intent"], "task": ep_seq, "sub_phase": f"02_active_{s1a}", "control_cmd": f"ACTIVE_MANIP({s1a})"})
+        send_cmd({"cmd": "set_intent", "actor": "actor_2", "intent": flow["intent"], "task": ep_seq, "sub_phase": f"02_active_{s2a}", "control_cmd": f"ACTIVE_MANIP({s2a})"})
+        send_cmd({"cmd": "shoot_burst", "seq": ep_seq, "prefix": "02_active_manip", "label": f"manip_{s1a}+{s2a}", "scene_tag": ep_loc["slug"], "lighting_tag": lt_name, "num_frames": 16, "stride_frames": 3, "raw_root": str(SCRATCH_ROOT)}, timeout_s=180.0)
+
+        # PHASE 3: Programmed second-stage / PUTDOWN sequence!
+        send_cmd({"cmd": "set_intent", "actor": "actor_1", "intent": flow["intent"], "task": ep_seq, "sub_phase": f"03_putdown_{s1b}", "control_cmd": f"NATIVE_SCENARIO({s1b})"})
+        send_cmd({"cmd": "set_intent", "actor": "actor_2", "intent": flow["intent"], "task": ep_seq, "sub_phase": f"03_putdown_{s2b}", "control_cmd": f"NATIVE_SCENARIO({s2b})"})
+        send_cmd({"cmd": "action", "actor": "actor_1", "scenario": h1b, "play_enter": True, "wait_frames": 0})
+        send_cmd({"cmd": "action", "actor": "actor_2", "scenario": h2b, "play_enter": True, "wait_frames": 0})
+        send_cmd({"cmd": "shoot_burst", "seq": ep_seq, "prefix": "03_putdown_finish", "label": f"putdown_{s1b}+{s2b}", "scene_tag": ep_loc["slug"], "lighting_tag": lt_name, "num_frames": 16, "stride_frames": 4, "raw_root": str(SCRATCH_ROOT)}, timeout_s=180.0)
+
+        # PHASE 4: Synchronized EGO POV keyframe with pixel-exact depth-diff masks
+        send_cmd({"cmd": "freeze", "on": True})
+        send_cmd({"cmd": "cam", "mode": "ego", "actor": "actor_2", "lookat_actor": "actor_1", "ego_forward": 0.24, "ego_up": 0.05, "hide_self": True, "fov": 78.0, "cam_tag": "ego_partner", "scene_tag": ep_loc["slug"], "lighting_tag": lt_name})
+        send_cmd({"cmd": "shoot", "seq": ep_seq, "prefix": "04_ego_partner", "label": f"ego_{flow['slug']}", "masks": True, "scene_tag": ep_loc["slug"], "lighting_tag": lt_name, "raw_root": str(SCRATCH_ROOT)}, timeout_s=120.0)
+        send_cmd({"cmd": "freeze", "on": False})
+        send_cmd({"cmd": "hide_protagonist", "on": False})
+
+    else:
+        # === AUTHENTIC IK-CONVERGED + FINGER-CURLED TWO-PERSON PHYSICAL HANDOVER ===
+        prop1 = pick_prop(rng, flow["prop_cat"])
+        bone1 = "SKEL_R_HAND"
+        bone2 = "SKEL_L_HAND"
+        pos1, rot1 = attach_preset_for(prop1, bone1)
+        pos2, rot2 = attach_preset_for(prop1, bone2)
+        post_h, post_slug = flow["post_use_scen"]
+        print(f"  [V3.5 IK HANDOVER] {ep_seq} @ {ep_loc['slug']} | A1={ped1['model_name']} -> A2={ped2['model_name']} | prop={prop1['model_name']} + IK + finger_grasp -> {post_slug}", flush=True)
+
+        obj_resp = send_cmd({
+            "cmd": "object", "prop_id": "main_prop", "model": prop1["model_name"],
             "attach_actor": "actor_1", "attach_bone": bone1, "attach_pos": pos1, "attach_rot": rot1,
         })
-    if not flow["handover"]:
-        p2_pos, p2_rot = attach_preset_for(prop2, "SKEL_R_HAND")
-        r2 = send_cmd({
-            "cmd": "object", "prop_id": "partner_prop", "model": prop2["model_name"],
-            "attach_actor": "actor_2", "attach_bone": "SKEL_R_HAND", "attach_pos": p2_pos, "attach_rot": p2_rot,
-        })
-        if not r2.get("ok"):
-            fb_m2 = FALLBACK_VERIFIED_PROPS[(idx + 1) % len(FALLBACK_VERIFIED_PROPS)]
+        if not obj_resp.get("ok"):
+            fb_m = FALLBACK_VERIFIED_PROPS[(idx // 2) % len(FALLBACK_VERIFIED_PROPS)]
+            prop1 = dict(prop1, model_name=fb_m)
             send_cmd({
-                "cmd": "object", "prop_id": "partner_prop", "model": fb_m2,
-                "attach_actor": "actor_2", "attach_bone": "SKEL_R_HAND", "attach_pos": p2_pos, "attach_rot": p2_rot,
+                "cmd": "object", "prop_id": "main_prop", "model": fb_m,
+                "attach_actor": "actor_1", "attach_bone": bone1, "attach_pos": pos1, "attach_rot": rot1,
             })
+        # Anatomical 15-bone finger curl around prop handle!
+        send_cmd({"cmd": "finger_grasp", "actor": "actor_1", "hand": "R", "archetype": flow["archetype"]})
 
-    # Frame unobstructed tracking camera on the duo
-    send_cmd({
-        "cmd": "cam", "mode": "orbit", "center": "duo", "focal_actor": "actor_1",
-        "azim": 18.0, "elev": 15.0, "dist": 2.45, "z_off": 0.14, "fov": 46.0,
-        "cam_tag": "exo_collab_flow", "scene_tag": ep_loc["slug"], "lighting_tag": lt_name,
-    })
+        send_cmd({
+            "cmd": "cam", "mode": "orbit", "center": "duo", "focal_actor": "actor_1",
+            "azim": 18.0, "elev": 15.0, "dist": 2.35, "z_off": 0.14, "fov": 46.0,
+            "cam_tag": "exo_collab_flow", "scene_tag": ep_loc["slug"], "lighting_tag": lt_name,
+        })
 
-    # PHASE 1: Approach & Carry (Actor 1 carries prop1 & walks toward Actor 2!)
-    send_cmd({"cmd": "set_intent", "actor": "actor_1", "intent": flow["intent"], "task": ep_seq, "sub_phase": "01_carry_approach", "control_cmd": f"WALK_TO(actor_2)+HOLD({prop1['model_name']})"})
-    send_cmd({"cmd": "set_intent", "actor": "actor_2", "intent": flow["intent"], "task": ep_seq, "sub_phase": "01_wait_ready", "control_cmd": f"FACE(actor_1)"})
-    send_cmd({"cmd": "walk_to", "actor": "actor_1", "target_actor": "actor_2", "stop_dist": 0.92, "speed": 1.10, "duration_ms": 2800, "wait_frames": 4})
-    send_cmd({"cmd": "shoot_burst", "seq": ep_seq, "prefix": "01_approach", "label": f"approach_{prop1['model_name']}", "scene_tag": loc["slug"], "lighting_tag": lt_name, "num_frames": 14, "stride_frames": 3, "raw_root": str(SCRATCH_ROOT)}, timeout_s=180.0)
+        # PHASE 1: Programmed Pickup/Carry + Walk Approach
+        send_cmd({"cmd": "set_intent", "actor": "actor_1", "intent": flow["intent"], "task": ep_seq, "sub_phase": "01_pickup_approach", "control_cmd": f"PICKUP+WALK_TO(actor_2,{prop1['model_name']})"})
+        send_cmd({"cmd": "set_intent", "actor": "actor_2", "intent": flow["intent"], "task": ep_seq, "sub_phase": "01_wait_ready", "control_cmd": "FACE(actor_1)"})
+        send_cmd({"cmd": "action", "actor": "actor_1", "dict": flow["pickup_dict"], "clip": "base", "loop": False, "wait_frames": 10})
+        send_cmd({"cmd": "walk_to", "actor": "actor_1", "target_actor": "actor_2", "stop_dist": 0.80, "speed": 1.05, "duration_ms": 2600, "wait_frames": 4})
+        send_cmd({"cmd": "shoot_burst", "seq": ep_seq, "prefix": "01_approach", "label": f"approach_{prop1['model_name']}", "scene_tag": ep_loc["slug"], "lighting_tag": lt_name, "num_frames": 12, "stride_frames": 3, "raw_root": str(SCRATCH_ROOT)}, timeout_s=180.0)
 
-    # Re-center closer on active handover/collab zone!
-    send_cmd({
-        "cmd": "cam", "mode": "orbit", "center": "handover_mid", "focal_actor": "actor_1",
-        "azim": 32.0, "elev": 14.0, "dist": 1.75, "z_off": 0.05, "fov": 44.0,
-        "cam_tag": "exo_collab_mid", "scene_tag": loc["slug"], "lighting_tag": lt_name,
-    })
+        # PHASE 2: Native PED::SET_IK_TARGET Arm Convergence onto the EXACT same handheld object!
+        send_cmd({
+            "cmd": "cam", "mode": "orbit", "center": "handover_mid", "focal_actor": "actor_1",
+            "azim": 32.0, "elev": 13.0, "dist": 1.65, "z_off": 0.06, "fov": 43.0,
+            "cam_tag": "exo_collab_mid", "scene_tag": ep_loc["slug"], "lighting_tag": lt_name,
+        })
+        send_cmd({"cmd": "action", "actor": "actor_1", "face_actor": "actor_2", "wait_frames": 5})
+        send_cmd({"cmd": "action", "actor": "actor_2", "face_actor": "actor_1", "wait_frames": 5})
+        send_cmd({"cmd": "set_intent", "actor": "actor_1", "intent": flow["intent"], "task": ep_seq, "sub_phase": "02_ik_extend_handover", "control_cmd": f"SET_IK_TARGET(R->actor_2)+HOLD({prop1['model_name']})"})
+        send_cmd({"cmd": "set_intent", "actor": "actor_2", "intent": flow["intent"], "task": ep_seq, "sub_phase": "02_ik_reach_prop", "control_cmd": f"SET_IK_TARGET(L->main_prop)"})
+        send_cmd({"cmd": "ik_reach", "actor": "actor_1", "arm": "R", "target_actor": "actor_2", "target_bone": "SKEL_SPINE3", "offset": [0.0, -0.22, 0.02], "blend_in_ms": 300, "blend_out_ms": 1400, "wait_frames": 2})
+        send_cmd({"cmd": "ik_reach", "actor": "actor_2", "arm": "L", "target_prop": "main_prop", "offset": [0.0, 0.0, 0.0], "blend_in_ms": 300, "blend_out_ms": 1400, "wait_frames": 8})
+        send_cmd({"cmd": "shoot_burst", "seq": ep_seq, "prefix": "02_handover_ik", "label": f"ik_handover_{prop1['model_name']}", "scene_tag": ep_loc["slug"], "lighting_tag": lt_name, "num_frames": 10, "stride_frames": 3, "raw_root": str(SCRATCH_ROOT)}, timeout_s=180.0)
 
-    # PHASE 2: Reach / Handover Contact Peak (or Shared-Space Simultaneous Co-Work!)
-    send_cmd({"cmd": "action", "actor": "actor_1", "face_actor": "actor_2", "wait_frames": 6})
-    send_cmd({"cmd": "action", "actor": "actor_2", "face_actor": "actor_1", "wait_frames": 6})
-    if flow["handover"]:
-        send_cmd({"cmd": "set_intent", "actor": "actor_1", "intent": flow["intent"], "task": ep_seq, "sub_phase": "02_extend_handover", "control_cmd": f"EXTEND_ARM+HANDOVER({prop1['model_name']})"})
-        send_cmd({"cmd": "set_intent", "actor": "actor_2", "intent": flow["intent"], "task": ep_seq, "sub_phase": "02_reach_receive", "control_cmd": f"REACH_RECEIVE({prop1['model_name']})"})
-        # Reach arms forward via gesture clips + additive arm reach
-        if GESTURES_20:
-            g1, g2 = rng.sample(GESTURES_20, k=min(2, len(GESTURES_20)))
-            send_cmd({"cmd": "action", "actor": "actor_1", "dict": g1["dict"], "clip": g1["clip"], "wait_frames": 8})
-            send_cmd({"cmd": "action", "actor": "actor_2", "dict": g2["dict"], "clip": g2["clip"], "wait_frames": 8})
-        send_cmd({"cmd": "shoot_burst", "seq": ep_seq, "prefix": "02_handover_pre", "label": f"handover_contact_{prop1['model_name']}", "scene_tag": loc["slug"], "lighting_tag": lt_name, "num_frames": 10, "stride_frames": 3, "raw_root": str(SCRATCH_ROOT)}, timeout_s=180.0)
-
-        # REAL IN-ENGINE PHYSICAL PROP TRANSFER: Detach from Actor 1 -> Attach to Actor 2!
-        send_cmd({"cmd": "set_intent", "actor": "actor_1", "intent": flow["intent"], "task": ep_seq, "sub_phase": "03_release_after_transfer", "control_cmd": "DETACH_PROP(main_prop)"})
-        send_cmd({"cmd": "set_intent", "actor": "actor_2", "intent": flow["intent"], "task": ep_seq, "sub_phase": "03_receive_and_use", "control_cmd": f"TRANSFER_PROP({prop1['model_name']}->{bone2})"})
+        # PHASE 3: Real Physical Transfer with Finger-Wrap Swap
+        send_cmd({"cmd": "set_intent", "actor": "actor_1", "intent": flow["intent"], "task": ep_seq, "sub_phase": "03_release_retract", "control_cmd": "RELEASE_FINGERS+DETACH"})
+        send_cmd({"cmd": "set_intent", "actor": "actor_2", "intent": flow["intent"], "task": ep_seq, "sub_phase": "03_receive_grasp", "control_cmd": f"TRANSFER_PROP({prop1['model_name']}->L)+FINGER_GRASP"})
+        send_cmd({"cmd": "finger_grasp", "actor": "actor_1", "clear": True})
         send_cmd({"cmd": "transfer_prop", "prop_id": "main_prop", "to_actor": "actor_2", "to_bone": bone2, "attach_pos": pos2, "attach_rot": rot2})
-        send_cmd({"cmd": "shoot_burst", "seq": ep_seq, "prefix": "03_transferred", "label": f"received_{prop1['model_name']}", "scene_tag": loc["slug"], "lighting_tag": lt_name, "num_frames": 12, "stride_frames": 3, "raw_root": str(SCRATCH_ROOT)}, timeout_s=180.0)
-    else:
-        send_cmd({"cmd": "set_intent", "actor": "actor_1", "intent": flow["intent"], "task": ep_seq, "sub_phase": "02_shared_space_work", "control_cmd": f"COWORK({prop1['model_name']})"})
-        send_cmd({"cmd": "set_intent", "actor": "actor_2", "intent": flow["intent"], "task": ep_seq, "sub_phase": "02_shared_space_assist", "control_cmd": f"COWORK({prop2['model_name']})"})
-        play_random_active_motion(rng, "actor_1", prop1, wait_frames=12)
-        play_random_active_motion(rng, "actor_2", prop2, wait_frames=12)
-        send_cmd({"cmd": "shoot_burst", "seq": ep_seq, "prefix": "02_cowork", "label": f"cowork_{prop1['model_name']}", "scene_tag": loc["slug"], "lighting_tag": lt_name, "num_frames": 18, "stride_frames": 3, "raw_root": str(SCRATCH_ROOT)}, timeout_s=180.0)
+        send_cmd({"cmd": "finger_grasp", "actor": "actor_2", "hand": "L", "archetype": flow["archetype"]})
+        send_cmd({"cmd": "shoot_burst", "seq": ep_seq, "prefix": "03_transferred", "label": f"received_{prop1['model_name']}", "scene_tag": ep_loc["slug"], "lighting_tag": lt_name, "num_frames": 10, "stride_frames": 3, "raw_root": str(SCRATCH_ROOT)}, timeout_s=180.0)
 
-    # PHASE 3: Post-Transfer Use / Collaborative Completion!
-    send_cmd({"cmd": "set_intent", "actor": "actor_2", "intent": flow["intent"], "task": ep_seq, "sub_phase": "04_use_manipulate", "control_cmd": f"USE_PROP({prop1['model_name']})"})
-    play_random_active_motion(rng, "actor_2", prop1, wait_frames=12)
-    send_cmd({"cmd": "shoot_burst", "seq": ep_seq, "prefix": "04_complete", "label": f"complete_{prop1['model_name']}", "scene_tag": loc["slug"], "lighting_tag": lt_name, "num_frames": 12, "stride_frames": 3, "raw_root": str(SCRATCH_ROOT)}, timeout_s=180.0)
+        # PHASE 4: Receiver transitions into REAL Rockstar-Programmed Manipulation Scenario!
+        send_cmd({"cmd": "finger_grasp", "actor": "actor_2", "clear": True})
+        send_cmd({"cmd": "detach_prop", "prop_id": "main_prop", "delete": True})
+        send_cmd({"cmd": "set_intent", "actor": "actor_2", "intent": flow["intent"], "task": ep_seq, "sub_phase": f"04_native_{post_slug}", "control_cmd": f"NATIVE_SCENARIO({post_slug})"})
+        send_cmd({"cmd": "action", "actor": "actor_2", "scenario": post_h, "play_enter": True, "wait_frames": 0})
+        send_cmd({"cmd": "shoot_burst", "seq": ep_seq, "prefix": "04_native_use", "label": f"native_{post_slug}", "scene_tag": ep_loc["slug"], "lighting_tag": lt_name, "num_frames": 14, "stride_frames": 3, "raw_root": str(SCRATCH_ROOT)}, timeout_s=180.0)
 
-    # Synchronized EGO POV keyframe of the receiver + Macro close-up before unfreezing!
-    send_cmd({"cmd": "freeze", "on": True})
-    send_cmd({"cmd": "cam", "mode": "ego", "actor": "actor_2", "lookat_actor": "actor_1", "ego_forward": 0.24, "ego_up": 0.05, "hide_self": True, "fov": 78.0, "cam_tag": "ego_receiver", "scene_tag": loc["slug"], "lighting_tag": lt_name})
-    send_cmd({"cmd": "shoot", "seq": ep_seq, "prefix": "05_ego_receiver", "label": f"ego_{flow['slug']}", "masks": True, "scene_tag": loc["slug"], "lighting_tag": lt_name, "raw_root": str(SCRATCH_ROOT)}, timeout_s=120.0)
-    send_cmd({"cmd": "freeze", "on": False})
-    send_cmd({"cmd": "hide_protagonist", "on": False})
+        # PHASE 5: Synchronized EGO POV of receiver
+        send_cmd({"cmd": "freeze", "on": True})
+        send_cmd({"cmd": "cam", "mode": "ego", "actor": "actor_2", "lookat_actor": "actor_1", "ego_forward": 0.24, "ego_up": 0.05, "hide_self": True, "fov": 78.0, "cam_tag": "ego_receiver", "scene_tag": ep_loc["slug"], "lighting_tag": lt_name})
+        send_cmd({"cmd": "shoot", "seq": ep_seq, "prefix": "05_ego_receiver", "label": f"ego_{flow['slug']}", "masks": True, "scene_tag": ep_loc["slug"], "lighting_tag": lt_name, "raw_root": str(SCRATCH_ROOT)}, timeout_s=120.0)
+        send_cmd({"cmd": "freeze", "on": False})
+        send_cmd({"cmd": "hide_protagonist", "on": False})
 
     ep_mp4 = HDD_VIDEOS / f"{ep_seq}_multimodal.mp4"
     pending_futs.append(pool.submit(_decode_job, SCRATCH_ROOT / ep_seq, HDD_EPISODES, False, True, ep_mp4, True))
@@ -511,35 +561,66 @@ def main():
 
                 focal = roles[0] if roles else "protagonist"
 
-                # === AXIS 2: Explicitly Attach 1-2 Diverse Safe Everyday Props (6 Grip Archetypes, L & R Hands!) + Trigger Actions! ===
-                cat_list = list(PROPS_BY_CAT.keys())
-                chosen_cat1 = cat_list[(idx - 1) % len(cat_list)]
-                chosen_cat2 = cat_list[(idx + 3) % len(cat_list)]
-                prop_a = pick_prop(rng, chosen_cat1)
-                prop_b = pick_prop(rng, chosen_cat2)
-                bone_a = "SKEL_R_HAND" if (idx % 3 != 0) else "SKEL_L_HAND"
-                bone_b = "SKEL_L_HAND" if (idx % 2 == 0) else "SKEL_R_HAND"
-                pa_pos, pa_rot = attach_preset_for(prop_a, bone_a)
-                pb_pos, pb_rot = attach_preset_for(prop_b, bone_b)
-
-                send_cmd({
-                    "cmd": "object", "prop_id": "prop_a", "model": prop_a["model_name"],
-                    "attach_actor": focal, "attach_bone": bone_a, "attach_pos": pa_pos, "attach_rot": pa_rot,
-                })
-                props_used_set.add(prop_a["model_name"])
-                if len(roles) >= 2:
-                    send_cmd({
-                        "cmd": "object", "prop_id": "prop_b", "model": prop_b["model_name"],
-                        "attach_actor": roles[1], "attach_bone": bone_b, "attach_pos": pb_pos, "attach_rot": pb_rot,
-                    })
-                    props_used_set.add(prop_b["model_name"])
-
+                # === AXIS 2 (v3.5 Authentic Programmed HOI): 80% Pure Rockstar-Programmed Prop Scenarios (ZERO static fake props!) + 20% Matched-Clip + Finger-Curl Custom Props ===
+                use_native_programmed = (idx % 5 != 0)
                 act_tags = []
-                for ri, r in enumerate(roles):
-                    pr = prop_a if ri == 0 else prop_b
-                    send_cmd({"cmd": "set_intent", "actor": r, "intent": f"safe_everyday_hoi:{pr['category']}_{pr['grasp_archetype']}", "task": seq_name, "sub_phase": pr["model_name"][:32], "control_cmd": f"HOLD({pr['model_name']},{bone_a if ri==0 else bone_b})+ACT"})
-                    _, tag = play_random_active_motion(rng, r, pr, wait_frames=45 if ri == len(roles) - 1 else 16)
-                    act_tags.append(f"{pr['category'][:8]}:{tag[:18]}")
+                macro_label = "native_hoi"
+                macro_cat = "programmed"
+                macro_hand_bone = None
+
+                if use_native_programmed:
+                    chosen_scens = rng.sample(PROP_SCENARIOS_NATIVE, k=min(len(roles), len(PROP_SCENARIOS_NATIVE)))
+                    for ri, r in enumerate(roles):
+                        sc = chosen_scens[ri % len(chosen_scens)]
+                        send_cmd({
+                            "cmd": "set_intent", "actor": r,
+                            "intent": f"safe_everyday_hoi:native_{sc['category']}_{sc['slug']}",
+                            "task": seq_name, "sub_phase": f"native:{sc['slug']}",
+                            "control_cmd": f"NATIVE_SCENARIO({sc['slug']},{sc['hash_hex']})",
+                        })
+                        res_a = send_cmd({
+                            "cmd": "action", "actor": r, "scenario": int(sc["hash_int"]),
+                            "play_enter": True, "wait_for_prop": True, "max_wait_frames": 135, "settle_frames": 30,
+                        }, timeout_s=90.0)
+                        nprop = res_a.get("native_prop") or sc["slug"]
+                        props_used_set.add(str(nprop))
+                        act_tags.append(f"nat:{sc['slug'][:18]}")
+                        if ri == 0:
+                            macro_label = str(nprop)
+                            macro_cat = sc["category"][:12]
+                else:
+                    cat_list = list(PROPS_BY_CAT.keys())
+                    chosen_cat1 = cat_list[(idx - 1) % len(cat_list)]
+                    chosen_cat2 = cat_list[(idx + 3) % len(cat_list)]
+                    prop_a = pick_prop(rng, chosen_cat1)
+                    prop_b = pick_prop(rng, chosen_cat2)
+                    bone_a = "SKEL_R_HAND" if (idx % 3 != 0) else "SKEL_L_HAND"
+                    bone_b = "SKEL_L_HAND" if (idx % 2 == 0) else "SKEL_R_HAND"
+                    pa_pos, pa_rot = attach_preset_for(prop_a, bone_a)
+                    pb_pos, pb_rot = attach_preset_for(prop_b, bone_b)
+
+                    send_cmd({
+                        "cmd": "object", "prop_id": "prop_a", "model": prop_a["model_name"],
+                        "attach_actor": focal, "attach_bone": bone_a, "attach_pos": pa_pos, "attach_rot": pa_rot,
+                    })
+                    send_cmd({"cmd": "finger_grasp", "actor": focal, "bone": bone_a, "archetype": prop_a.get("grasp_archetype", "cylinder_wrap")})
+                    props_used_set.add(prop_a["model_name"])
+                    macro_label = prop_a["model_name"]
+                    macro_cat = prop_a["category"][:12]
+                    macro_hand_bone = bone_a
+                    if len(roles) >= 2:
+                        send_cmd({
+                            "cmd": "object", "prop_id": "prop_b", "model": prop_b["model_name"],
+                            "attach_actor": roles[1], "attach_bone": bone_b, "attach_pos": pb_pos, "attach_rot": pb_rot,
+                        })
+                        send_cmd({"cmd": "finger_grasp", "actor": roles[1], "bone": bone_b, "archetype": prop_b.get("grasp_archetype", "cylinder_wrap")})
+                        props_used_set.add(prop_b["model_name"])
+
+                    for ri, r in enumerate(roles):
+                        pr = prop_a if ri == 0 else prop_b
+                        send_cmd({"cmd": "set_intent", "actor": r, "intent": f"safe_everyday_hoi:{pr['category']}_{pr['grasp_archetype']}", "task": seq_name, "sub_phase": pr["model_name"][:32], "control_cmd": f"FINGER_GRASP+MATCHED_CLIP({pr['model_name']})"})
+                        _, tag = play_matched_prop_motion(rng, r, pr, wait_frames=40 if ri == len(roles) - 1 else 16)
+                        act_tags.append(f"{pr['category'][:8]}:{tag[:18]}")
                 action_label = "+".join(act_tags[:2])[:64]
 
                 # Synchronized Multi-Agent EGO (2 diverse POVs) + Calibrated EXO Dome (8 views) + Ambient Crowd
@@ -573,20 +654,22 @@ def main():
                         "include_nearby_radius": 10.0, "max_nearby": 3, "raw_root": str(SCRATCH_ROOT),
                     }, timeout_s=150.0)
 
-                # Every 2nd scene: 16-View <0.25mm/px Macro Close-Up Turntable on the diverse/gloved focal hand + prop!
+                # Every 2nd scene: 16-View <0.25mm/px Macro Close-Up Turntable auto-locked on active hand+native prop!
                 if idx % 2 == 1:
-                    mac_seq = f"v3mac_{idx:03d}_{loc['slug']}_{prop_a['category'][:12]}"
-                    print(f"  [V3 MACRO 16-VIEW <0.25mm/px] {mac_seq} ({focal} holding {prop_a['model_name']} in {bone_a})...", flush=True)
+                    mac_seq = f"v3mac_{idx:03d}_{loc['slug']}_{macro_cat}"
+                    print(f"  [V3.5 MACRO 16-VIEW <0.25mm/px] {mac_seq} ({focal} active HOI: {macro_label})...", flush=True)
                     for mv in MACRO_16_VIEWS:
-                        send_cmd({
+                        cam_payload = {
                             "cmd": "cam", "mode": "orbit", "center": "hand_object", "focal_actor": focal,
-                            "hand_bone": bone_a,
                             "azim": mv["azim"], "elev": mv["elev"], "dist": mv["dist"],
                             "z_off": 0.0, "fov": mv["fov"], "near_clip": mv["near_clip"],
                             "cam_tag": mv["tag"], "scene_tag": loc["slug"], "lighting_tag": lt_name,
-                        })
+                        }
+                        if macro_hand_bone:
+                            cam_payload["hand_bone"] = macro_hand_bone
+                        send_cmd(cam_payload)
                         send_cmd({
-                            "cmd": "shoot", "seq": mac_seq, "prefix": mv["tag"], "label": f"macro_{prop_a['model_name']}",
+                            "cmd": "shoot", "seq": mac_seq, "prefix": mv["tag"], "label": f"macro_{macro_label}",
                             "masks": False, "scene_tag": loc["slug"], "lighting_tag": lt_name,
                             "raw_root": str(SCRATCH_ROOT),
                         }, timeout_s=90.0)
