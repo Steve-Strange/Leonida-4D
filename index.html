@@ -1,0 +1,1855 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leonida-4D: Synchronized Multi-Agent Egocentric-Exocentric 4D HOI &amp; Dense Geometry</title>
+  <meta name="description" content="Leonida-4D: Synchronized Multi-Agent Egocentric-Exocentric 4D Human-Object Interaction & Dense Geometry from Modern Ray-Traced Worlds. 14 pixel-locked modalities, SMPL-X/SAPIEN cross-engine bridge with 440-rollout free-dynamics gravity verification, and 5 quantitative benchmarks.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d4ed8'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-size='13' font-weight='800'%3EL4D%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===================== Sticky Navigation ===================== -->
+<header class="topbar">
+  <div class="container topbar-inner">
+    <a class="brand" href="#top" aria-label="Leonida-4D Home">
+      <span class="brand-mark">L4D</span>
+      <span>Leonida-4D</span>
+    </a>
+    <nav class="nav-links" aria-label="Primary sections">
+      <a href="#episodes">Episodes</a>
+      <a href="#explorer">Explorer</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#bridge">SMPL-X Bridge</a>
+      <a href="#contact-physics">Contact Physics</a>
+      <a href="#benchmarks">Benchmarks</a>
+      <a href="#quickstart">Quickstart</a>
+      <a href="#bibtex">BibTeX</a>
+    </nav>
+    <div class="nav-controls">
+      <button id="langToggle" class="icon-btn" type="button" title="Toggle concise Chinese academic subtitles" aria-pressed="false">
+        <span>EN / 中文</span>
+      </button>
+      <button id="themeToggle" class="icon-btn" type="button" title="Toggle Light / Dark theme" aria-label="Toggle color theme">
+        <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+        <span id="themeLabel">Dark</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ===================== 1. Hero Section ===================== -->
+<section class="hero">
+  <div class="container hero-inner">
+    <div class="venue-pill">
+      <span class="venue-dot" aria-hidden="true"></span>
+      <span>Target Venue: ICCV 2027 / NeurIPS 2027 Datasets &amp; Benchmarks Track</span>
+    </div>
+
+    <h1>
+      <span class="title-brand">Leonida-4D</span>: Synchronized Multi-Agent Egocentric-Exocentric 4D Human-Object Interaction &amp; Dense Geometry from Modern Ray-Traced Worlds
+    </h1>
+    <div class="zh-sub" style="font-size: 16px; margin-bottom: 14px;">
+      Leonida-4D：基于现代光追开放世界的同步多智能体第一/第三视角 4D 人-物交互与稠密几何基准
+    </div>
+
+    <div class="hero-authors">
+      Anonymous Authors &nbsp;&middot;&nbsp; Research Team
+    </div>
+    <div class="hero-affil">
+      Open-Science Research Release &nbsp;&middot;&nbsp; Apache 2.0 Code &nbsp;&middot;&nbsp; Dual-Track Responsible Data Licensing
+    </div>
+
+    <div class="hero-actions">
+      <a class="pill-btn primary" href="assets/Leonida-4D.pdf" target="_blank" rel="noopener" title="Compiled Leonida-4D PDF manuscript">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        <span>Paper (PDF)</span>
+      </a>
+      <a class="pill-btn" href="https://github.com/Steve-Strange/Leonida-4D" target="_blank" rel="noopener" title="Open-source capture, extraction & benchmark repository">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+        <span>GitHub Code</span>
+      </a>
+      <a class="pill-btn" href="https://huggingface.co/datasets/MLGDT/Leonida-4D-SMPLX" target="_blank" rel="noopener" title="HuggingFace Track B Dataset (100% copyright-free & safe everyday HOI)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        <span>HuggingFace Dataset</span>
+      </a>
+      <a class="pill-btn" href="#episodes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span>Interactive Episodes</span>
+      </a>
+      <a class="pill-btn" href="#bibtex">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 11H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6a4 4 0 0 1-4 4"/><path d="M20 11h-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6a4 4 0 0 1-4 4"/></svg>
+        <span>BibTeX</span>
+      </a>
+    </div>
+
+    <!-- 5-KPI Highlight Bar -->
+    <div class="kpi-bar" role="list" aria-label="Headline benchmark metrics">
+      <div class="kpi-card" role="listitem">
+        <div class="kpi-val num">14 Modalities</div>
+        <div class="kpi-label">Synchronized 1080p</div>
+        <div class="kpi-sub">Pixel-locked G-buffers, 4-level masks, 58-joint 3D, PLY, 6-DOF OBB &amp; 360&deg; HDRI</div>
+      </div>
+      <div class="kpi-card cyan" role="listitem">
+        <div class="kpi-val num">0.26&ndash;1.38 px</div>
+        <div class="kpi-label">3D-to-2D Reprojection</div>
+        <div class="kpi-sub">1.69 cm adjacent depth agreement &middot; 4.86&deg; normal consistency</div>
+      </div>
+      <div class="kpi-card emerald" role="listitem">
+        <div class="kpi-val num">+17.72 pp</div>
+        <div class="kpi-label">Sim2Real OOD Gain</div>
+        <div class="kpi-sub">Beats real-only on CORE4D (CVPR 2025) &amp; cures night collapse (0.607&rarr;0.910)</div>
+      </div>
+      <div class="kpi-card violet" role="listitem">
+        <div class="kpi-val num">0.8891 IoU</div>
+        <div class="kpi-label">Zero-Shot Hand Test</div>
+        <div class="kpi-sub">SAM3 FT-1219 close-up hands &middot; 0.9413 Dice &middot; 0.0% absent FP</div>
+      </div>
+      <div class="kpi-card amber" role="listitem">
+        <div class="kpi-val num">0.00 mm / 1.16 mm</div>
+        <div class="kpi-label">Exact-SDF 4D HOI</div>
+        <div class="kpi-sub">Zero CAD phone penetration &middot; 2.19&deg; SMPL-X &middot; 0.00023 px HDRI drift</div>
+      </div>
+    </div>
+
+    <!-- Abstract -->
+    <div class="abstract-box">
+      <h3>Abstract <span class="zh-inline">摘要</span></h3>
+      <p>
+        We introduce <strong>Leonida-4D</strong>, an open-source non-invasive capture architecture, hierarchical 4D multi-agent dataset, cross-engine SMPL-X/SAPIEN re-rendering bridge, and five-pillar generalization benchmark extracted from modern ray-traced open-world environments. By intercepting the ray-reconstruction G-buffer boundary via D3D12 enhanced barriers alongside a scriptable multi-agent director, Leonida-4D produces pixel-locked <code>1920&times;1080</code> synchronized Egocentric (EGO) and calibrated Exocentric (EXO) observations with <strong>14 dense modalities</strong>&mdash;including reverse-Z metric depth, world/camera surface normals, intrinsic albedo, optical flow, skin subsurface scattering, 58-joint full-body + 30-finger 3D skeletons, colored 3D surface meshes (<code>.ply</code>), 4-level hierarchical masks (instance, zero-extra-pass 12-class anatomical body parts, bilateral L/R hands, and 6-DOF held everyday objects), mined atomic intent/control timelines, and linear float32 360&deg; HDRIs. To enable copyright-clean public distribution with physically valid hand-object contact, our differentiable <strong>Blender 4.5 + SAPIEN 3.0.3</strong> bridge retargets full 58-joint motion into parametric SMPL-X/MANO bodies illuminated by captured linear HDRIs (<code>2.19&deg;</code> arm error, <code>0.00023 px</code> drift), reconstructs <code>233.1&times;</code> tighter normal-guided canonical object surfaces (<code>0.9990</code> coherence), and applies Stage-C exact-SDF contact optimization across <strong>5 counterfactual open-CAD geometries</strong>&mdash;eliminating smartphone penetration to <code>0.000 mm</code> and proving physical grasp stability across <strong>440 SAPIEN PhysX free-dynamics gravity rollouts</strong> (<code>&minus;9.81 m/s&sup2;</code>, <code>240 Hz</code>: drop rate <code>81.4% &rarr; 9.1%</code> [<code>8.9&times;</code>], median CoM@1s <code>2426.9 &rarr; 4.91 mm</code> [<code>494&times;</code>], <code>0.0%</code> drop on Thick Action-Cam &amp; unseen Soda Can). Across five controlled benchmarks, we show that Leonida-4D improves real-world <em>CORE4D</em> (CVPR 2025) segmentation while curing severe outdoor OOD collapse (<code>+17.72 pp</code>), quantifies EGO scale shift and multi-task geometry synergy, achieves <code>6.36 mm</code> / <code>100%</code> occlusion recovery under synchronized 8+EGO rigs, diagnoses subtle asymmetries in a production SAM3 hand segmenter, and proves in a controlled <code>2&times;2</code> causal ablation that combining watertight meshes with Stage-C physics yields <strong><code>2.99&times;</code> 3D contact AUPRC</strong> and <strong><code>&minus;91.1 pp</code></strong> penetration false-contact elimination on unseen objects and lighting. All public datasets and trained models strictly enforce our everyday-HOI safety policy: any restricted violent/weapon actions are tagged <code>restricted_combat_weapon</code>, excluded from training, and withheld from public release.
+      </p>
+      <div class="zh-sub" style="margin-top: 10px;">
+        Leonida-4D 提出非侵入式 D3D12/NGX 光追 G-Buffer 拦截与多智能体导演编排架构，同步输出 1920&times;1080 像素级对齐的 14 维第一/第三视角（EGO+EXO）4D 日常人-物交互数据；进一步提供面向 Blender 4.5 + SAPIEN 3.0.3 的无版权争议 SMPL-X/MANO、360&deg; 线性 HDRI 与 Stage-C Exact-SDF 接触物理桥接（<code>233.1&times;</code> 紧凑规范物体包围盒、单手机 <code>0.000 mm</code> 穿模，5 类开源反事实 CAD 物体 440 次 PhysX 自由重力仿真掉落率 <code>81.4%&rarr;9.1%</code> [<code>8.9&times;</code>]、1s 中位质心漂移 <code>2426.9&rarr;4.91 mm</code> [<code>494&times;</code>]）以及涵盖 CORE4D (CVPR 2025) 与 2&times;2 接触因果消融（未见物体/光照 3D AUPRC <code>2.99&times;</code>、穿模假接触 <code>&minus;91.1 pp</code>）的五项系统性基准评测。所有公开发布与训练严格遵循内容安全策略，涉暴力/武器类动作标记为 <code>restricted_combat_weapon</code>，严禁用于训练且不予公开发布。
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2. Interactive 8-Panel Episode Player ===================== -->
+<section class="section alt" id="episodes">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-eyebrow">01 &middot; Interactive 1080p Safe Everyday Multi-Modal Episodes</div>
+      <h2>Synchronized 8-Panel 4D HOI &amp; Intent Timeline Player</h2>
+      <div class="zh-sub">1080p 8 面板同步多模态日常人-物交互与原子意图时间轴播放器</div>
+      <p class="section-lead">
+        Every public episode showcases safe everyday human-object and social interaction, pairing live ray-traced RGB with 58-joint 3D/2D skeletons, 4-level hierarchical masks (12 body parts + L/R hands + held everyday objects), reverse-Z metric depth, surface normals, intrinsic albedo, optical flow, skin SSS telemetry, a live rotating 3D metric surface cloud, and automatically mined atomic intent &amp; control-command segments.
+      </p>
+    </div>
+
+    <div class="safety-policy-strip" role="note" aria-label="Content safety policy">
+      <span class="safety-tag">SAFE EVERYDAY HOI</span>
+      <span>Public releases strictly contain safe everyday interaction episodes (smartphones, social gestures, beverages, tools). Restricted actions are tagged <code>restricted_combat_weapon</code>, excluded from all model training, and withheld from public distribution.</span>
+    </div>
+
+    <!-- Episode Selector Cards (Safe Everyday HOI: EP03, EP04 ready + EP05, EP06 upcoming) -->
+    <div class="episode-selector" id="episodeSelector" role="tablist" aria-label="Select multi-modal episode"></div>
+
+    <!-- Main Video Player Shell -->
+    <div class="player-shell">
+      <div class="player-toolbar">
+        <div class="player-title-wrap">
+          <h3 id="epActiveTitle">Loading episode...</h3>
+          <div class="player-sub" id="epActiveSub"></div>
+        </div>
+        <div class="player-controls" aria-label="Playback speed">
+          <span style="font-size:12px;color:var(--text-muted);margin-right:4px;">Speed:</span>
+          <button class="speed-btn" type="button" data-rate="0.5">0.5&times;</button>
+          <button class="speed-btn active" type="button" data-rate="1">1.0&times;</button>
+          <button class="speed-btn" type="button" data-rate="1.5">1.5&times;</button>
+        </div>
+      </div>
+
+      <div class="video-stage">
+        <video id="episodeVideo" controls loop muted playsinline preload="metadata"></video>
+        <div class="video-fallback" id="videoFallback">
+          <img id="fallbackImg" src="assets/images/fig_bm05_night.png" alt="Episode preview">
+          <div class="video-fallback-content">
+            <h4 id="fallbackTitle">Episode Capture Pending</h4>
+            <p id="fallbackDesc">This episode is pre-configured with its full scene, intent, and control timeline schema. Once rendered into <code>assets/videos/</code>, the player activates automatically on reload.</p>
+            <code id="fallbackPath"></code>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mined Atomic Intent & Control Segments -->
+      <div class="segment-panel">
+        <div class="segment-header">
+          <span>Mined Atomic Intent &amp; Control-Command Segments <span class="zh-inline">自动挖掘的原子意图与控制指令阶段</span></span>
+          <span class="segment-hint" id="segInteractiveHint">Click any phase segment to seek directly to its starting frame</span>
+        </div>
+        <div class="segment-list" id="segmentList"></div>
+      </div>
+    </div>
+
+    <!-- 8-Panel Synchronization Legend -->
+    <div class="panel-legend" aria-label="8-panel video layout legend">
+      <div class="legend-tile">
+        <span class="tile-num">1</span>
+        <div>
+          <strong>RGB + 58-Joint Skeleton + 3D OBB</strong>
+          <span>Ray-traced sRGB, full-body + 30 finger joints (green=visible, orange=occluded) &amp; held-object boxes.</span>
+        </div>
+      </div>
+      <div class="legend-tile">
+        <span class="tile-num">2</span>
+        <div>
+          <strong>4-Level Hierarchical Masks</strong>
+          <span>Zero-extra-pass 12 anatomical body parts + cyan/red L/R hands + electric-yellow held objects.</span>
+        </div>
+      </div>
+      <div class="legend-tile">
+        <span class="tile-num">3</span>
+        <div>
+          <strong>Metric Depth (Reverse-Z)</strong>
+          <span>Calibrated float32 planar metric depth in meters (1.69 cm adjacent cross-view consistency).</span>
+        </div>
+      </div>
+      <div class="legend-tile">
+        <span class="tile-num">4</span>
+        <div>
+          <strong>World Surface Normals</strong>
+          <span>Pixel-locked G-buffer surface normals (4.86&deg; median angular agreement with depth normals).</span>
+        </div>
+      </div>
+      <div class="legend-tile">
+        <span class="tile-num">5</span>
+        <div>
+          <strong>Intrinsic Diffuse Albedo</strong>
+          <span>Lighting-invariant material reflectance decoupled from harsh shadows, sunset, and neon glare.</span>
+        </div>
+      </div>
+      <div class="legend-tile">
+        <span class="tile-num">6</span>
+        <div>
+          <strong>Dense 2D Optical Flow</strong>
+          <span>Sub-pixel motion vectors (HSV color wheel) capturing fast hand gestures, object manipulation, and body articulation.</span>
+        </div>
+      </div>
+      <div class="legend-tile">
+        <span class="tile-num">7</span>
+        <div>
+          <strong>Skin SSS + Action Telemetry</strong>
+          <span>Ray-reconstruction skin subsurface scattering guide + live hand-object contact &amp; state flags.</span>
+        </div>
+      </div>
+      <div class="legend-tile">
+        <span class="tile-num">8</span>
+        <div>
+          <strong>Live 3D Metric View (.ply)</strong>
+          <span>Camera-centric 3D skeleton + colored foreground depth surface point cloud + 3D object wireframe.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 3. Modality & Scene Explorer ===================== -->
+<section class="section" id="explorer">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-eyebrow">02 &middot; Synchronized Multi-View &amp; Cross-Lighting Atlas</div>
+      <h2>Interactive Modality &amp; Scene Explorer</h2>
+      <div class="zh-sub">多模态场景、12 类解剖部位解析、双手掩码与 360&deg; 线性 HDRI 交互式浏览器</div>
+      <p class="section-lead">
+        Filter across synchronized EGO+EXO rigs, zero-extra-pass 12-class anatomical part parsing, 3D bilateral L/R hand separation, held-out Golden Hour and Neon Night lighting regimes, dynamic flow/crowds, and seamless 360&deg; linear float32 HDRIs. Click any figure to open the high-resolution lightbox inspector.
+      </p>
+    </div>
+
+    <div class="filter-bar" id="galleryFilters" role="toolbar" aria-label="Filter scene modalities">
+      <button class="filter-pill active" type="button" data-filter="all">All Visuals (12)</button>
+      <button class="filter-pill" type="button" data-filter="ego_exo">Sync EGO + EXO (2)</button>
+      <button class="filter-pill" type="button" data-filter="parts_hands">12-Part &amp; L/R Hands (3)</button>
+      <button class="filter-pill" type="button" data-filter="lighting">Cross-Lighting OOD (2)</button>
+      <button class="filter-pill" type="button" data-filter="dynamic_crowd">Dynamic Flow &amp; Crowd (2)</button>
+      <button class="filter-pill" type="button" data-filter="hdri">360&deg; Linear HDRIs (3)</button>
+    </div>
+
+    <div class="gallery-grid" id="galleryGrid">
+      <!-- Sync EGO+EXO -->
+      <article class="gallery-card" data-cat="ego_exo">
+        <div class="gallery-thumb lightbox-trigger" data-title="bm01 · Vice Beach Trio (Synchronized EXO Rig)" data-caption="Exact multi-pass depth-difference masks for 3 interacting actors (cleanly subtracting foreground A-frame sign occlusion), paired with 58-joint 3D/2D skeletons, reverse-Z depth, normals, diffuse albedo, and Skin SSS (0.43 px median reprojection).">
+          <img src="assets/images/fig_bm01_exo.png" loading="lazy" alt="bm01 Vice Beach Trio EXO 6-panel modalities">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge ego">SYNC EXO</span>
+            <span class="mod-badge metric">reproj 0.43 px</span>
+            <span class="mod-badge metric">3 actors</span>
+          </div>
+          <h3>bm01 &middot; Coastal Trio (Calibrated EXO Rig)</h3>
+          <p>Exact per-person instance masks with occlusion-aware subtraction, 58-joint skeletons, reverse-Z depth, G-buffer normals, diffuse albedo, and Skin SSS.</p>
+        </div>
+      </article>
+
+      <article class="gallery-card" data-cat="ego_exo">
+        <div class="gallery-thumb lightbox-trigger" data-title="bm01 · Synchronized Protagonist Egocentric POV (EGO)" data-caption="Time-locked first-person EGO view sharing the exact frozen 3D instant with 8 calibrated EXO cameras, including fine hand-held phone geometry and crisp cross-view metric depth.">
+          <img src="assets/images/fig_bm01_ego.png" loading="lazy" alt="bm01 Synchronized EGO perspective 6-panel">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge ego">SYNC EGO POV</span>
+            <span class="mod-badge metric">8 EXO + 2 EGO</span>
+          </div>
+          <h3>bm01 &middot; Synchronized Multi-Agent EGO POV</h3>
+          <p>Time-locked first-person observation sharing the exact 3D instant with 8 calibrated EXO viewpoints, capturing close-range hand-held phone interaction.</p>
+        </div>
+      </article>
+
+      <!-- 12-Part & L/R Hands -->
+      <article class="gallery-card" data-cat="parts_hands">
+        <div class="gallery-thumb contain-img lightbox-trigger" data-title="Zero-Extra-Pass 12-Class Anatomical Body-Part Parsing (Standing Duo)" data-caption="Computed purely in 3D camera metric space from Reverse-Z depth + 58-joint skeletal capsules with zero extra render passes: Head/Face, Torso, L/R UpperArm, L/R Forearm, L/R Hand (16-bone fingertip competition), L/R Thigh, and L/R Calf/Foot.">
+          <img src="assets/images/fig_ep02_partmask.png" loading="lazy" alt="Zero-extra-pass 12-class anatomical body-part parsing mask">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge mask">12-PART PARSING</span>
+            <span class="mod-badge metric">0 extra passes</span>
+          </div>
+          <h3>Zero-Extra-Pass 12-Class Anatomical Body Parts</h3>
+          <p>Metric 3D skeletal-capsule + fingertip competition parses Head, Torso, Arms, Hands, and Legs directly from depth buffers on both frozen and live frames.</p>
+        </div>
+      </article>
+
+      <article class="gallery-card" data-cat="parts_hands">
+        <div class="gallery-thumb lightbox-trigger" data-title="bm03 · Boardwalk Tight Hand-Face Close-Up" data-caption="High-resolution close-up bimanual interaction against matching skin-tone torso/face background, resolving articulated finger normals, depth discontinuities, and subsurface skin scattering (1.08 px reprojection).">
+          <img src="assets/images/fig_bm03_closeup.png" loading="lazy" alt="bm03 tight hand and face closeup 6-panel">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge mask">HAND CLOSE-UP</span>
+            <span class="mod-badge metric">reproj 1.08 px</span>
+          </div>
+          <h3>bm03 &middot; Tight Bimanual Hand-Face Close-Up</h3>
+          <p>Challenging skin-on-skin hand-to-torso overlap with crisp articulated finger normals, exact instance masks, and Skin SSS guidance.</p>
+        </div>
+      </article>
+
+      <article class="gallery-card" data-cat="parts_hands">
+        <div class="gallery-thumb contain-img lightbox-trigger" data-title="bm03 · Bilateral 3D-Competition Left/Right Hand Mask" data-caption="Unprojecting metric depth against all 30 bilateral finger bones cleanly separates overlapping Left Hand (cyan) and Right Hand (red-orange) while stripping the behind-hand torso.">
+          <img src="assets/images/fig_bm03_handmask.png" loading="lazy" alt="Bilateral 3D-derived Left and Right hand mask">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge mask">BILATERAL L/R HAND</span>
+            <span class="mod-badge metric">30 finger bones</span>
+          </div>
+          <h3>bm03 &middot; 3D-Competition Bilateral L/R Hand Mask</h3>
+          <p>3D minimum-distance competition across 30 bilateral finger joints cleanly decouples overlapping left (cyan) and right (red) hands from the torso.</p>
+        </div>
+      </article>
+
+      <!-- Cross-Lighting OOD -->
+      <article class="gallery-card" data-cat="lighting">
+        <div class="gallery-thumb lightbox-trigger" data-title="bm04 · Golden Hour Backlit Trio (Held-Out Cross-Lighting Split)" data-caption="Low-angle sunset backlighting with hard cast shadows and foreground chair leg occlusion cleanly subtracted from per-person masks. Sub-pixel 0.26 px median reprojection accuracy.">
+          <img src="assets/images/fig_bm04_sunset.png" loading="lazy" alt="bm04 Golden hour sunset cross-lighting 6-panel">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge light">GOLDEN HOUR OOD</span>
+            <span class="mod-badge metric">reproj 0.26 px</span>
+          </div>
+          <h3>bm04 &middot; Golden Hour Backlit Trio (Held-Out)</h3>
+          <p>Severe sunset backlighting and foreground furniture occlusion with sub-pixel <code>0.26 px</code> calibration and illumination-free intrinsic albedo.</p>
+        </div>
+      </article>
+
+      <article class="gallery-card" data-cat="lighting">
+        <div class="gallery-thumb lightbox-trigger" data-title="bm05 · Neon Night Trio (Low-Light Held-Out Split)" data-caption="Extreme low-light night scene contrasting dark high-contrast RGB against noise-free intrinsic Diffuse Albedo, exact 3-person masks, and sharp metric depth (1.30 px reprojection).">
+          <img src="assets/images/fig_bm05_night.png" loading="lazy" alt="bm05 Neon night low-light 6-panel">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge light">NEON NIGHT OOD</span>
+            <span class="mod-badge metric">reproj 1.30 px</span>
+          </div>
+          <h3>bm05 &middot; Neon Night Trio (Low-Light Held-Out)</h3>
+          <p>Extreme nocturnal contrast where real-only segmenters collapse to <code>0.607</code>, paired with spotless lighting-invariant intrinsic albedo and exact masks.</p>
+        </div>
+      </article>
+
+      <!-- Dynamic Flow & Crowd -->
+      <article class="gallery-card" data-cat="dynamic_crowd">
+        <div class="gallery-thumb lightbox-trigger" data-title="bm06 · 24-Frame Continuous Dynamic Motion & Dense Optical Flow" data-caption="Unfrozen 24-frame dynamic two-person motion sequence delivering dense sub-pixel 2D optical flow alongside full 58-joint 3D trajectories used for SMPL-X retargeting (1.38 px reprojection).">
+          <img src="assets/images/fig_bm06_flow.png" loading="lazy" alt="bm06 Dynamic duo dense optical flow 6-panel">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge flow">DENSE FLOW</span>
+            <span class="mod-badge metric">24f &middot; 1.38 px</span>
+          </div>
+          <h3>bm06 &middot; Continuous Dynamic Motion &amp; Optical Flow</h3>
+          <p>24-frame unfrozen sequence providing crisp sub-pixel 2D motion vectors and continuous 58-joint 3D articulation directly driving SMPL-X retargeting.</p>
+        </div>
+      </article>
+
+      <article class="gallery-card" data-cat="dynamic_crowd">
+        <div class="gallery-thumb lightbox-trigger" data-title="bm08 · Multi-Agent Street Crowd (4 Directed + 2 Ambient Actors)" data-caption="Unseen cross-scene street landmark with 6 simultaneously tracked actors (4 directed + 2 ambient storefront pedestrians) automatically discovered and segmented across 6 EXO + 3 EGO views (0.58 px reprojection).">
+          <img src="assets/images/fig_bm08_crowd.png" loading="lazy" alt="bm08 Six-actor street crowd 6-panel">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge flow">CROWD &middot; 6 ACTORS</span>
+            <span class="mod-badge metric">reproj 0.58 px</span>
+          </div>
+          <h3>bm08 &middot; Diverse 6-Actor Street Crowd (Cross-Scene)</h3>
+          <p>4 directed actors + 2 ambient pedestrians behind storefront glass, serving as our unseen cross-scene split for depth, normal, and SAM3 crowd stress tests.</p>
+        </div>
+      </article>
+
+      <!-- 360 Linear HDRIs -->
+      <article class="gallery-card" data-cat="hdri">
+        <div class="gallery-thumb hdri-aspect lightbox-trigger" data-title="360° Linear Float32 HDRI #1 · Coastal Midday" data-caption="Lossless 6-face 90° RGBA16F cubemap stitched into a 2048×1024 equirectangular float32 .hdr map (max radiance = 145.3) for physically faithful relighting in Blender 4.5 & SAPIEN 3.0.3.">
+          <img src="assets/images/fig_hdri_beach.png" loading="lazy" alt="360 degree linear float32 midday coastal HDRI">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge hdri">360&deg; FLOAT32 HDRI</span>
+            <span class="mod-badge metric">max rad 145.3</span>
+          </div>
+          <h3>HDRI #1 &middot; Coastal Midday Full-Sun Environment</h3>
+          <p>6-face <code>RGBA16F</code> linear cubemap stitched to <code>2048&times;1024</code> float32 <code>.hdr</code> with unclipped solar radiance for SAPIEN &amp; Blender AgX.</p>
+        </div>
+      </article>
+
+      <article class="gallery-card" data-cat="hdri">
+        <div class="gallery-thumb hdri-aspect lightbox-trigger" data-title="360° Linear Float32 HDRI #2 · Golden Hour Café" data-caption="Warm directional sunset sky dome and storefront bounce light captured as a seamless 2048×1024 float32 .hdr environment map (max radiance = 75.2).">
+          <img src="assets/images/fig_hdri_sunset.png" loading="lazy" alt="360 degree linear float32 golden hour sunset HDRI">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge hdri">360&deg; FLOAT32 HDRI</span>
+            <span class="mod-badge metric">max rad 75.2</span>
+          </div>
+          <h3>HDRI #2 &middot; Golden Hour Corner Café Dome</h3>
+          <p>Directional warm twilight skylight and illuminated storefront interiors for OOD relighting and dynamic SMPL-X motion re-rendering.</p>
+        </div>
+      </article>
+
+      <article class="gallery-card" data-cat="hdri">
+        <div class="gallery-thumb hdri-aspect lightbox-trigger" data-title="360° Linear Float32 HDRI #3 · Neon Night Strip" data-caption="High-dynamic-range nocturnal street dome combining localized warm architectural uplighting, neon signage, and moonlight (max radiance = 539.1).">
+          <img src="assets/images/fig_hdri_night.png" loading="lazy" alt="360 degree linear float32 neon night HDRI">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge hdri">360&deg; FLOAT32 HDRI</span>
+            <span class="mod-badge metric">max rad 539.1</span>
+          </div>
+          <h3>HDRI #3 &middot; Neon Night Urban Strip</h3>
+          <p>High-contrast nocturnal radiance (<code>max=539.1</code>) transferring authentic night street lighting directly into open-source tabletop hand renderers.</p>
+        </div>
+      </article>
+    </div>
+
+    <!-- 12-Class Anatomical Part Palette Reference -->
+    <div class="part-swatch-box">
+      <div class="part-swatch-title">Level-2 Hierarchical 12-Class Anatomical Body-Part + Held-Object Color Key <span class="zh-inline">12 类解剖身体部位与手持物体掩码色表</span></div>
+      <div class="part-swatches">
+        <span class="swatch"><i style="background:#ffdc6e"></i>1 Head/Face</span>
+        <span class="swatch"><i style="background:#5a82d2"></i>2 Torso</span>
+        <span class="swatch"><i style="background:#50c382"></i>3 L-UpperArm</span>
+        <span class="swatch"><i style="background:#3ce6b4"></i>4 L-Forearm</span>
+        <span class="swatch"><i style="background:#28b4ff"></i>5 L-Hand</span>
+        <span class="swatch"><i style="background:#dc785a"></i>6 R-UpperArm</span>
+        <span class="swatch"><i style="background:#f59146"></i>7 R-Forearm</span>
+        <span class="swatch"><i style="background:#ff4141"></i>8 R-Hand</span>
+        <span class="swatch"><i style="background:#8c64d2"></i>9 L-Thigh</span>
+        <span class="swatch"><i style="background:#af82f0"></i>10 L-Calf/Foot</span>
+        <span class="swatch"><i style="background:#be5aa0"></i>11 R-Thigh</span>
+        <span class="swatch"><i style="background:#e67dc3"></i>12 R-Calf/Foot</span>
+        <span class="swatch"><i style="background:#ffff46"></i>20 Held Object / Prop</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 4. System Architecture Diagram (Custom Inline SVG) ===================== -->
+<section class="section alt" id="architecture">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-eyebrow">03 &middot; End-to-End Capture &amp; Bridge Architecture</div>
+      <h2>Non-Invasive G-Buffer Interception &amp; Dual-Track Pipeline</h2>
+      <div class="zh-sub">非侵入式 D3D12/NGX 渲染管线拦截、14 模态提取与双轨下游评测架构</div>
+      <p class="section-lead">
+        Leonida-4D requires zero engine recompilation and zero shader cache invalidation. It pairs a D3D12 Enhanced-Barrier NGX Ray-Reconstruction interceptor with a deterministic multi-agent script director to feed both a copyright-free parametric SMPL-X/SAPIEN renderer and four controlled Sim2Real / 3D geometry benchmarks.
+      </p>
+    </div>
+
+    <div class="arch-card">
+      <div class="arch-svg-wrap">
+        <svg class="arch-svg" viewBox="0 0 1120 420" role="img" aria-label="Leonida-4D System Architecture Flowchart">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--svg-arrow)"/>
+            </marker>
+            <marker id="arrowAccent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--svg-stroke-accent)"/>
+            </marker>
+          </defs>
+
+          <!-- Canvas Backdrop -->
+          <rect x="4" y="4" width="1112" height="412" rx="14" fill="var(--svg-bg)" stroke="var(--svg-stroke)" stroke-width="1"/>
+
+          <!-- Stage Header Pills -->
+          <text x="115" y="34" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-sub)" letter-spacing="1.1">STAGE 1 · WORLD ENGINE</text>
+          <text x="368" y="34" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-sub)" letter-spacing="1.1">STAGE 2 · INTERCEPTION</text>
+          <text x="655" y="34" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-sub)" letter-spacing="1.1">STAGE 3 · 14-MODALITY EXTRACTOR</text>
+          <text x="965" y="34" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-sub)" letter-spacing="1.1">STAGE 4 · DUAL TRACKS</text>
+
+          <!-- Vertical Subtle Dividers -->
+          <line x1="226" y1="48" x2="226" y2="396" stroke="var(--svg-stroke)" stroke-dasharray="4 4"/>
+          <line x1="504" y1="48" x2="504" y2="396" stroke="var(--svg-stroke)" stroke-dasharray="4 4"/>
+          <line x1="812" y1="48" x2="812" y2="396" stroke="var(--svg-stroke)" stroke-dasharray="4 4"/>
+
+          <!-- STAGE 1: Ray-Traced Open World -->
+          <g class="arch-node" data-stage="0">
+            <rect class="node-box" x="22" y="76" width="186" height="270" rx="12" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.4"/>
+            <rect x="22" y="76" width="186" height="34" rx="12" fill="var(--svg-node-alt)"/>
+            <text x="115" y="98" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--svg-text)">Ray-Traced World</text>
+            <text x="115" y="132" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--svg-text)">30+ Diverse Landmarks</text>
+            <text x="115" y="150" text-anchor="middle" font-size="10.5" fill="var(--svg-sub)">Beach &middot; Café &middot; Neon Strip &middot; Gym</text>
+            <line x1="40" y1="168" x2="190" y2="168" stroke="var(--svg-stroke)"/>
+            <text x="115" y="190" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--svg-text)">7 Lighting / Weather Regimes</text>
+            <text x="115" y="208" text-anchor="middle" font-size="10.5" fill="var(--svg-sub)">Midday &middot; Sunset &middot; Night &middot; Overcast</text>
+            <line x1="40" y1="226" x2="190" y2="226" stroke="var(--svg-stroke)"/>
+            <text x="115" y="248" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--svg-text)">Safe Everyday HOI Atlas</text>
+            <text x="115" y="266" text-anchor="middle" font-size="10.5" fill="var(--svg-sub)">Phone &middot; Drink &middot; Dance &middot; Carry</text>
+            <line x1="40" y1="284" x2="190" y2="284" stroke="var(--svg-stroke)"/>
+            <text x="115" y="306" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--svg-text)">Multi-Agent Actors</text>
+            <text x="115" y="324" text-anchor="middle" font-size="10.5" fill="var(--svg-sub)">2&ndash;6+ Directed &amp; Ambient NPCs</text>
+          </g>
+
+          <!-- STAGE 2: D3D12 Hook + Runtime Agent Director -->
+          <g class="arch-node" data-stage="1">
+            <rect class="node-box" x="248" y="64" width="236" height="148" rx="12" fill="var(--svg-node)" stroke="var(--svg-stroke-accent)" stroke-width="1.6"/>
+            <rect x="248" y="64" width="236" height="32" rx="12" fill="var(--svg-node-alt)"/>
+            <text x="366" y="85" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">D3D12 / NGX G-Buffer Hook</text>
+            <text x="366" y="114" text-anchor="middle" font-size="10.8" fill="var(--svg-text)">EvaluateFeature Barrier Readback</text>
+            <text x="366" y="133" text-anchor="middle" font-size="10.2" fill="var(--svg-sub)">Zero engine recompile &middot; 1920&times;1080</text>
+            <text x="366" y="152" text-anchor="middle" font-size="10.2" fill="var(--svg-sub)">HDR/sRGB &middot; Reverse-Z Depth &middot; Normals</text>
+            <text x="366" y="170" text-anchor="middle" font-size="10.2" fill="var(--svg-sub)">Diffuse/Spec Albedo &middot; Flow &middot; SkinSSS</text>
+            <text x="366" y="194" text-anchor="middle" font-size="10" font-weight="700" fill="var(--svg-stroke-accent)">6-Face RGBA16F Cubemap Capture</text>
+          </g>
+
+          <g class="arch-node" data-stage="1">
+            <rect class="node-box" x="248" y="232" width="236" height="148" rx="12" fill="var(--svg-node)" stroke="var(--svg-stroke)" stroke-width="1.4"/>
+            <rect x="248" y="232" width="236" height="32" rx="12" fill="var(--svg-node-alt)"/>
+            <text x="366" y="253" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">Runtime Agent Director</text>
+            <text x="366" y="282" text-anchor="middle" font-size="10.8" fill="var(--svg-text)">Calibrated Multi-View Camera Rigs</text>
+            <text x="366" y="301" text-anchor="middle" font-size="10.2" fill="var(--svg-sub)">E01-04 (12-cam) &middot; Cube 1.5 &middot; Sync EGO</text>
+            <text x="366" y="320" text-anchor="middle" font-size="10.2" fill="var(--svg-sub)">Exact K/R/t (0.26&ndash;1.38 px reproj)</text>
+            <text x="366" y="339" text-anchor="middle" font-size="10.2" fill="var(--svg-sub)">Per-Actor Hide-Pass + Live Burst Mode</text>
+            <text x="366" y="362" text-anchor="middle" font-size="10" font-weight="700" fill="var(--svg-stroke-accent)">Intent / Task / Control-Cmd Logging</text>
+          </g>
+
+          <!-- STAGE 3: 14-Modality Hierarchical Extractor -->
+          <g class="arch-node" data-stage="2">
+            <rect class="node-box" x="524" y="64" width="268" height="316" rx="12" fill="var(--svg-node)" stroke="var(--svg-stroke-accent)" stroke-width="1.6"/>
+            <rect x="524" y="64" width="268" height="34" rx="12" fill="var(--svg-node-alt)"/>
+            <text x="658" y="86" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--svg-text)">14-Modality Hierarchical Extractor</text>
+
+            <!-- Sub-boxes inside Stage 3 -->
+            <rect x="540" y="110" width="236" height="58" rx="8" fill="var(--svg-bg)" stroke="var(--svg-stroke)"/>
+            <text x="658" y="130" text-anchor="middle" font-size="11.2" font-weight="700" fill="var(--svg-text)">4-Level Hierarchical Masks</text>
+            <text x="658" y="147" text-anchor="middle" font-size="10" fill="var(--svg-sub)">L1 Instance &middot; L2 12-Part &middot; L3 L/R Hand</text>
+            <text x="658" y="161" text-anchor="middle" font-size="10" fill="var(--svg-sub)">L4 Held Everyday Object 3D OBB Mask</text>
+
+            <rect x="540" y="178" width="236" height="58" rx="8" fill="var(--svg-bg)" stroke="var(--svg-stroke)"/>
+            <text x="658" y="198" text-anchor="middle" font-size="11.2" font-weight="700" fill="var(--svg-text)">3D Kinematics &amp; Surface Meshes</text>
+            <text x="658" y="215" text-anchor="middle" font-size="10" fill="var(--svg-sub)">58-Joint Body + 30 Bilateral Fingers</text>
+            <text x="658" y="229" text-anchor="middle" font-size="10" fill="var(--svg-sub)">Colored Metric .ply + Object 6-DOF SE(3)</text>
+
+            <rect x="540" y="246" width="236" height="54" rx="8" fill="var(--svg-bg)" stroke="var(--svg-stroke)"/>
+            <text x="658" y="266" text-anchor="middle" font-size="11.2" font-weight="700" fill="var(--svg-text)">Temporal Intent &amp; 8-Panel MP4</text>
+            <text x="658" y="284" text-anchor="middle" font-size="10" fill="var(--svg-sub)">Mined phase intervals + control commands</text>
+
+            <rect x="540" y="310" width="236" height="54" rx="8" fill="var(--svg-bg)" stroke="var(--svg-stroke)"/>
+            <text x="658" y="330" text-anchor="middle" font-size="11.2" font-weight="700" fill="var(--svg-text)">360&deg; Linear Float32 HDRI Stitcher</text>
+            <text x="658" y="348" text-anchor="middle" font-size="10" fill="var(--svg-sub)">2048&times;1024 equirectangular .hdr domes</text>
+          </g>
+
+          <!-- STAGE 4A: Cross-Engine SMPL-X/SAPIEN Bridge -->
+          <g class="arch-node" data-stage="3">
+            <rect class="node-box" x="834" y="64" width="262" height="148" rx="12" fill="var(--svg-node-bridge)" stroke="var(--svg-stroke)" stroke-width="1.5"/>
+            <text x="965" y="88" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">Track B: Cross-Engine Bridge</text>
+            <text x="965" y="106" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--rose)">100% Copyright-Free Parametric Data</text>
+            <text x="965" y="128" text-anchor="middle" font-size="10.4" fill="var(--svg-text)">Blender 4.5 AgX + SAPIEN 3.0.3 RT</text>
+            <text x="965" y="147" text-anchor="middle" font-size="10.2" fill="var(--svg-sub)">58-Joint &rarr; SMPL-X / MANO Retargeting</text>
+            <text x="965" y="166" text-anchor="middle" font-size="10.2" fill="var(--svg-sub)">2.19&deg; arm &middot; 0.00 mm Exact-SDF HOI pen.</text>
+            <text x="965" y="191" text-anchor="middle" font-size="10" font-weight="700" fill="var(--svg-text)">0.00023 px HDRI &middot; CAD Asset Swap</text>
+          </g>
+
+          <!-- STAGE 4B: Five Quantitative Benchmarks -->
+          <g class="arch-node" data-stage="3">
+            <rect class="node-box" x="834" y="232" width="262" height="148" rx="12" fill="var(--svg-node-bench)" stroke="var(--svg-stroke)" stroke-width="1.5"/>
+            <text x="965" y="253" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text)">Track A: 5 Vision Benchmarks</text>
+            <text x="965" y="270" text-anchor="middle" font-size="10.2" font-weight="700" fill="var(--emerald)">Sim2Real &middot; 3D Geom &middot; Multi-View &middot; Contact</text>
+            <text x="965" y="290" text-anchor="middle" font-size="10" fill="var(--svg-text)">Exp 1: CORE4D Sim2Real (+17.72 pp OOD)</text>
+            <text x="965" y="307" text-anchor="middle" font-size="10" fill="var(--svg-text)">Exp 2: Depth &amp; Normal (5.2&times; EGO scale)</text>
+            <text x="965" y="324" text-anchor="middle" font-size="10" fill="var(--svg-text)">Exp 3: 8+EGO 6.36 mm &amp; SE(3) (-19.3%)</text>
+            <text x="965" y="341" text-anchor="middle" font-size="10" fill="var(--svg-text)">Exp 4: SAM3 Hand Stress Test (0.8891)</text>
+            <text x="965" y="358" text-anchor="middle" font-size="10" font-weight="700" fill="var(--svg-stroke-accent)">Exp 5: 2&times;2 Contact (2.99&times; AUPRC, &minus;91.1 pp)</text>
+          </g>
+
+          <!-- Connecting Arrows -->
+          <path d="M 208 158 C 228 158, 228 138, 246 138" fill="none" stroke="var(--svg-stroke-accent)" stroke-width="2" marker-end="url(#arrowAccent)"/>
+          <path d="M 208 264 C 228 264, 228 304, 246 304" fill="none" stroke="var(--svg-arrow)" stroke-width="1.8" marker-end="url(#arrow)"/>
+          <line x1="366" y1="212" x2="366" y2="230" stroke="var(--svg-stroke-accent)" stroke-width="1.6" stroke-dasharray="3 2" marker-end="url(#arrowAccent)"/>
+          <path d="M 484 138 C 504 138, 504 164, 522 164" fill="none" stroke="var(--svg-stroke-accent)" stroke-width="2" marker-end="url(#arrowAccent)"/>
+          <path d="M 484 304 C 504 304, 504 276, 522 276" fill="none" stroke="var(--svg-arrow)" stroke-width="1.8" marker-end="url(#arrow)"/>
+          <path d="M 792 178 C 814 178, 814 138, 832 138" fill="none" stroke="var(--svg-stroke-accent)" stroke-width="2" marker-end="url(#arrowAccent)"/>
+          <path d="M 792 268 C 814 268, 814 306, 832 306" fill="none" stroke="var(--svg-stroke-accent)" stroke-width="2" marker-end="url(#arrowAccent)"/>
+        </svg>
+      </div>
+
+      <!-- Stage Summary Strip -->
+      <div class="arch-stage-strip" id="archStages">
+        <div class="stage-card" data-stage-card="0">
+          <h4>1. Diverse Ray-Traced Atlas</h4>
+          <p><code>1,645</code> HOI clips across 5 interaction buckets, <code>30+</code> landmarks, and <code>7</code> lighting/weather regimes.</p>
+        </div>
+        <div class="stage-card" data-stage-card="1">
+          <h4>2. Non-Invasive Hook + Director</h4>
+          <p>D3D12 Enhanced-Barrier readback at NGX Ray Reconstruction synchronized with calibrated EGO+EXO rigs.</p>
+        </div>
+        <div class="stage-card" data-stage-card="2">
+          <h4>3. 14-Modality Extraction</h4>
+          <p>Zero-extra-pass 12-part masks, bilateral L/R hands, 58-joint 3D skeletons, <code>.ply</code> clouds &amp; linear HDRIs.</p>
+        </div>
+        <div class="stage-card" data-stage-card="3">
+          <h4>4. Dual Open-Science Tracks</h4>
+          <p>Track B copyright-free SMPL-X/SAPIEN + 440-rollout physics + Track A five-pillar vision &amp; contact benchmarks.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 5. Cross-Engine Bridge Section ===================== -->
+<section class="section" id="bridge">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-eyebrow">04 &middot; Copyright-Clean Cross-Engine Re-Rendering Bridge</div>
+      <h2>Blender 4.5 + SAPIEN 3.0.3 + SMPL-X / MANO Bridge</h2>
+      <div class="zh-sub">Blender 4.5 + SAPIEN 3.0.3 + SMPL-X/MANO 跨引擎无损光照迁移与动作重定向桥接</div>
+      <p class="section-lead">
+        To separate real-world lighting and kinematic diversity from proprietary visual assets, our bridge transfers captured 360&deg; float32 linear HDRIs and 58-joint motion trajectories into open-source Blender 4.5 (AgX OCIO) and SAPIEN 3.0.3 (Vulkan RT) rigs calibrated to physical <code>E01-04</code> and <code>Cube 1.5</code> camera domes, generating <strong>100% copyright-free</strong> multi-view RGB and exact sub-millimeter L/R hand masks.
+      </p>
+    </div>
+
+    <div class="bridge-grid">
+      <article class="bridge-card">
+        <div class="gallery-thumb lightbox-trigger" data-title="360° Linear Float32 HDRI Transfer into SAPIEN 3.0.3 + Blender 4.5" data-caption="Direct comparison of two Poly Haven studio HDRIs (top 2 rows) against our three captured linear float32 .hdr maps (Midday Beach, Golden Hour Café, Neon Night) across calibrated E01-04 multi-view cameras: 0.00023 px camera drift, zero floor-seam artifacts, and exact L/R hand masks.">
+          <img src="assets/images/fig_bridge_hdri.png" loading="lazy" alt="Linear HDRI transfer comparison grid in SAPIEN and Blender">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge hdri">LINEAR HDRI</span>
+            <span class="mod-badge metric">0.00023 px drift</span>
+          </div>
+          <h3>Lossless 360&deg; Linear HDRI Injection</h3>
+          <p>Seamless injection of Midday, Golden Hour, and Neon Night float32 <code>.hdr</code> domes into SAPIEN Vulkan RT &amp; Blender AgX with exact calibrated <code>E01-04</code> cameras.</p>
+        </div>
+      </article>
+
+      <article class="bridge-card">
+        <div class="gallery-thumb lightbox-trigger" data-title="bm06 (24f Dynamic Wave/Dance) → SMPL-X/MANO Retargeting & SAPIEN Render" data-caption="Two-stage differentiable PyTorch retargeter mapping 58-joint engine skeletons to SMPL-X/MANO: 2.19° arm angle error, 8.76 mm wrist MPJPE, 821.8 mm inter-hand libigl SDF (zero penetration), re-rendered under captured midday HDRI.">
+          <img src="assets/images/fig_bridge_bm06.png" loading="lazy" alt="bm06 24-frame dynamic dance retargeted to SMPL-X in SAPIEN">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge mask">SMPL-X &middot; bm06</span>
+            <span class="mod-badge metric">2.19&deg; arm &middot; 8.76 mm</span>
+          </div>
+          <h3>bm06 (24f) Kinematic Retargeting</h3>
+          <p>Maps 58-joint full-body + 30-finger motion to SMPL-X/MANO at <code>2.19&deg;</code> arm angle error, <code>8.76 mm</code> wrist MPJPE, and <code>0</code> inter-hand penetration.</p>
+        </div>
+      </article>
+
+      <article class="bridge-card">
+        <div class="gallery-thumb lightbox-trigger" data-title="bm07 (16f High-Dynamics Turn) → SMPL-X/MANO Retargeting & Self-Occlusion Replay" data-caption="Single-avatar high-dynamics motion sequence retargeted at 3.37° arm angle error and 125.4 mm minimum inter-hand SDF under Golden Hour HDRI, faithfully reproducing frame f006 front-view right-hand torso occlusion (R=0 px) resolved from oblique side views.">
+          <img src="assets/images/fig_bridge_bm07.png" loading="lazy" alt="bm07 16-frame dynamic turn retargeted to single-avatar SMPL-X in SAPIEN">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <div class="gallery-body">
+          <div class="badge-row">
+            <span class="mod-badge flow">SMPL-X &middot; OCCLUSION</span>
+            <span class="mod-badge metric">3.37&deg; arm &middot; 125.4 mm SDF</span>
+          </div>
+          <h3>bm07 (16f) High-Dynamics Occlusion Replay</h3>
+          <p>Single-avatar rapid torso rotation retargeted under Golden Hour HDRI, faithfully reproducing front-view right-hand self-occlusion (<code>f006: R=0 px</code>) for multi-view completion.</p>
+        </div>
+      </article>
+    </div>
+
+    <!-- Quantitative Bridge Verification Table -->
+    <div class="table-wrap">
+      <table class="acad-table">
+        <thead>
+          <tr>
+            <th>Bridge Track / Sequence</th>
+            <th>Frames &amp; Rig</th>
+            <th>Arm Angle Err (&deg;) &darr;</th>
+            <th>Wrist MPJPE (mm) &darr;</th>
+            <th>Arm / Finger MPJPE (mm) &darr;</th>
+            <th>Min Inter-Hand SDF &uarr;</th>
+            <th>Cross-Engine Cam Drift &darr;</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="row-highlight">
+            <td><strong>HDRI Lighting Transfer</strong> (3 Domes)</td>
+            <td>Calibrated <code>E01-04</code> (12-cam) &amp; <code>Cube 1.5</code></td>
+            <td>&mdash;</td>
+            <td>&mdash;</td>
+            <td>&mdash;</td>
+            <td>0 seam artifacts</td>
+            <td class="best">0.00023 px</td>
+          </tr>
+          <tr>
+            <td><strong><code>bm06</code> Dynamic Wave / Dance</strong> &rarr; SMPL-X</td>
+            <td>24 frames &middot; 4 SAPIEN views + Midday HDRI</td>
+            <td class="best">2.19&deg;</td>
+            <td class="best">8.76 mm</td>
+            <td>12.3 / 18.8 &ndash; 17.4 mm</td>
+            <td class="best">821.8 mm (0 pen.)</td>
+            <td>0.00040 px</td>
+          </tr>
+          <tr>
+            <td><strong><code>bm07</code> High-Dynamics Turn</strong> &rarr; SMPL-X</td>
+            <td>16 frames &middot; 4 SAPIEN views + Sunset HDRI</td>
+            <td>3.37&deg;</td>
+            <td>23.10 mm</td>
+            <td>18.6 / 19.1 &ndash; 17.1 mm</td>
+            <td>125.4 mm (0 pen.)</td>
+            <td>0.00050 px</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 5B. Fine-Grained Contact Physics & Zero-Penetration 4D HOI ===================== -->
+<section class="section alt" id="contact-physics">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-eyebrow">05 &middot; Fine-Grained Contact Physics &amp; Zero-Penetration 4D HOI</div>
+      <h2>Millimeter-Precision Contact Modeling &amp; Exact-SDF SAPIEN / MANO Optimization</h2>
+      <div class="zh-sub">毫米级日常 4D 人-物接触物理建模、233.1&times; 紧凑规范表面融合与 Exact-SDF 零穿模 SAPIEN/MANO 优化</div>
+      <p class="section-lead">
+        Beyond skeletal alignment, realistic dexterous 4D HOI demands sub-millimeter object geometry, penetration-free physical contact, and genuine gravity-bearing grasp stability. Using world-space G-buffer normals (coherence <code>&gt; 0.994</code> across episodes), we fuse multi-frame canonical everyday object surfaces up to <strong><code>233.1&times;</code> tighter</strong> than coarse bounding spheres, extract 42-landmark millimeter contact, time-to-contact (TTC), and antipodal force-closure timelines, and couple open-source parametric CAD asset swapping with <strong>Stage-C Exact <code>libigl</code> SDF Autograd</strong> optimization in <strong>SAPIEN 3.0.3 Vulkan RT</strong>&mdash;eliminating smartphone penetration to <strong><code>0.000 mm</code></strong> (<code>28.72 &rarr; 1.16 mm</code> fingertip gap) and validating dynamic force-closure across <strong>5 counterfactual open-CAD objects &times; 440 PhysX free-dynamics gravity rollouts</strong> (drop rate <strong><code>81.4% &rarr; 9.1%</code> [<code>8.9&times;</code>]</strong>, median CoM@1s <strong><code>2426.9 &rarr; 4.91 mm</code> [<code>494&times;</code>]</strong>).
+      </p>
+    </div>
+
+    <!-- 4-Card Breakthrough Metric Strip (Safe Everyday HOI) -->
+    <div class="diag-grid contact-kpi-grid" role="list" aria-label="Contact physics breakthrough metrics">
+      <div class="diag-card good" role="listitem">
+        <div class="val num">233.1&times;</div>
+        <div class="lbl">Tighter Canonical Phone OBB</div>
+        <div class="desc"><code>176.5&times;97.9&times;14.4 mm</code> slab (<code>248.4 cm&sup3;</code>) fused from 22 frames at <code>0.9990</code> normal coherence.</div>
+      </div>
+      <div class="diag-card good" role="listitem">
+        <div class="val num">0.000 mm</div>
+        <div class="lbl">Max Penetration (CAD Phone)</div>
+        <div class="desc">Exact-SDF cuts <code>ep03</code> Smartphone max pen. <code>4.89&rarr;0.00 mm</code> &amp; pen. vol. <code>0.48&rarr;0.00 cm&sup3;</code> (<code>0/778</code> verts).</div>
+      </div>
+      <div class="diag-card cyan-card" role="listitem">
+        <div class="val num">28.72 &rarr; 1.16 mm</div>
+        <div class="lbl">Mean Fingertip Contact Gap</div>
+        <div class="desc"><code>&minus;96.0%</code> gap reduction across all 5 digits (Thumb <code>0.91</code> to Index <code>1.45 mm</code>) with <code>193.2</code> CAD contact verts.</div>
+      </div>
+      <div class="diag-card violet-card" role="listitem">
+        <div class="val num">0% &rarr; 100%</div>
+        <div class="lbl">Stable Grasp Contact (&lt;5 mm)</div>
+        <div class="desc">All <code>22/22</code> tracked frames &amp; <code>5/5</code> fingertips within <code>5 mm</code>; opposing antipodal force-closure <code>0.995</code>.</div>
+      </div>
+    </div>
+
+    <!-- Lead Full-Width Breakthrough Showcase Figure -->
+    <figure class="fig-frame contact-hero-fig">
+      <div class="fig-img-wrap dark-bg lightbox-trigger" data-title="SAPIEN 3.0.3 Vulkan RT + Linear HDRI Dynamic 4D SMPL-X / MANO + Open-Source CAD Smartphone & Exact-SDF Physics QA" data-caption="Dynamic 22-frame ep03 waist-grasp to overhead-selfie trajectory rendered in SAPIEN 3.0.3 Vulkan RT under captured midday beach HDRI with a swapped open-source parametric CAD smartphone (8.7×1.0×15.0 cm, 1922V/3840F, 10 visual subparts) and 0.00040 px exact hand+object masks. Exact libigl SDF autograd optimization eliminates hand-object penetration from 4.89 mm (7.5 verts, 0.48 cm³) to 0.000 mm (0.0 verts, 0.00 cm³) while snapping fingertip contact gaps from 28.72 mm to 1.16 mm and raising <5 mm stable grasp contact from 0% to 100%.">
+        <img src="assets/images/fig_sapien_hoi_physics_showcase.png" loading="lazy" alt="SAPIEN 3.0.3 Vulkan RT dynamic 4D human with swapped open-source CAD smartphone and Before vs After Exact-SDF contact physics QA">
+        <span class="zoom-hint">Click to zoom</span>
+      </div>
+      <figcaption class="fig-caption">
+        <div class="badge-row" style="margin-bottom:6px;">
+          <span class="mod-badge ego">SAPIEN 3.0.3 VULKAN RT</span>
+          <span class="mod-badge mask">SMPL-X / MANO + CAD SWAP</span>
+          <span class="mod-badge metric">0.000 mm pen. &middot; 0.00040 px drift &middot; 14.15 s render</span>
+        </div>
+        <strong>Dynamic 4D SMPL-X/MANO + Open-Source CAD Smartphone Swap &amp; Exact-SDF Physics QA (<code>ep03</code>):</strong> Transfers the captured 22-frame waist-grasp to overhead-selfie trajectory under a captured linear float32 beach HDRI, swaps the watertight scanned PLY mesh for a copyright-free parametric CAD smartphone (<code>8.7&times;1.0&times;15.0 cm</code>), and refines all 778 MANO hand vertices via exact <code>libigl</code> SDF autograd (extending next to 5 counterfactual everyday CAD props: smartphone, action-cam, beverage can, tablet, and tool box). Click to inspect full resolution.
+      </figcaption>
+    </figure>
+
+    <!-- Two-Column High-Res Contact Analysis & Contact Detail Figures -->
+    <div class="contact-two-col">
+      <figure class="fig-frame" style="margin:0;">
+        <div class="fig-img-wrap dark-bg lightbox-trigger" data-title="Normal-Guided Multi-Frame Canonical Fusion & 42-Landmark Everyday Contact Physics" data-caption="World G-buffer normals (coherence > 0.994) guide multi-frame canonical object fusion: ep03 Smartphone #1 (Actor 1) achieves a 233.1× tighter PCA OBB (176.5×97.9×14.4 mm, 248.4 cm³, 0.9990 coherence) with opposing thumb-vs-4-finger antipodal force-closure (0.995). ep03 Smartphone #2 (Actor 2, 125.0× tighter, 1.0000 coherence) tracks bimanual approach TTC (0.048 s min) as L-hand closes from 487→16.4 mm into a 2H cradle. ep04 Handheld Prop (Actor 3) reaches 0.9999 coherence with 0.085 s min TTC.">
+          <img src="assets/images/fig_fine_contact_analysis.png" loading="lazy" alt="Fine-grained 42-landmark contact physics analysis, canonical object OBB fusion, TTC and antipodal force-closure">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <figcaption class="fig-caption">
+          <div class="badge-row" style="margin-bottom:6px;">
+            <span class="mod-badge hdri">CANONICAL SURFACE FUSION</span>
+            <span class="mod-badge metric">233.1&times; tighter &middot; coh 0.9990</span>
+          </div>
+          <strong>42-Landmark Millimeter Contact, TTC &amp; Antipodal Force-Closure:</strong> Skin-recovered <code>176.5&times;97.9&times;14.4 mm</code> smartphone slab (<code>0.9990</code> normal coherence), bimanual approach Time-to-Contact (<code>0.048 s</code> min TTC on Smartphone #2), and opposing thumb-vs-fingers antipodal force-closure (<code>0.995</code>).
+        </figcaption>
+      </figure>
+
+      <figure class="fig-frame" style="margin:0;">
+        <div class="fig-img-wrap dark-bg lightbox-trigger" data-title="Zoomed 778-Vertex MANO & Front/Back CAD Smartphone Surface Contact Prints (0.000 mm Penetration)" data-caption="Multi-angle close-up inspection of the optimized ep03 CAD smartphone grasp: front OLED thumb bezel contact (0.91 mm gap), zero-penetration 1.0 cm slab edge profile between thumb and 4 opposing fingers (Index/Middle/Ring/Pinky gaps 1.45/1.10/1.44/0.91 mm), and isolated front (-Y) and rear (+Y) 4-finger palmar contact prints (193.2 CAD object verts <5 mm).">
+          <img src="assets/images/fig_sapien_hoi_physics_contact_detail.png" loading="lazy" alt="Multi-angle zoomed 778-vertex MANO and front/back CAD smartphone contact prints with 0.000 mm max penetration">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <figcaption class="fig-caption">
+          <div class="badge-row" style="margin-bottom:6px;">
+            <span class="mod-badge mask">778-VERT MANO PRINTS</span>
+            <span class="mod-badge metric">0.000 mm pen. &middot; 193.2 obj verts &lt;5 mm</span>
+          </div>
+          <strong>Multi-Angle 778-Vertex MANO &amp; Front/Back CAD Contact Prints:</strong> Front OLED thumb bezel contact (<code>0.91 mm</code>), zero-penetration <code>1.0 cm</code> slab edge profile, and isolated front/back 4-finger palmar grip prints across <code>193.2</code> CAD smartphone vertices.
+        </figcaption>
+      </figure>
+    </div>
+
+    <!-- Interactive Before vs. After Exact-SDF Physics QA Chart -->
+    <div class="chart-box contact-chart-box">
+      <div class="chart-box-head">
+        <div>
+          <h4>Interactive Before vs. After Exact-SDF &amp; Free-Dynamics Physics QA Explorer</h4>
+          <div class="chart-sub-hint">Switch between the <code>ep03</code> 4-metric QA dashboard, 5-finger gap breakdown, canonical surface fusion, and 5-object 440-rollout PhysX gravity drop rates</div>
+        </div>
+        <div class="contact-chart-controls">
+          <div class="contact-mode-pills" id="contactChartMode" role="tablist" aria-label="Physics QA chart view">
+            <button class="mode-pill active" type="button" role="tab" aria-selected="true" data-mode="overview">4-Metric QA Overview</button>
+            <button class="mode-pill" type="button" role="tab" aria-selected="false" data-mode="fingers">Per-Finger Gap (5 Digits)</button>
+            <button class="mode-pill" type="button" role="tab" aria-selected="false" data-mode="canonical">Canonical Fusion</button>
+            <button class="mode-pill" type="button" role="tab" aria-selected="false" data-mode="gravity">Free-Dynamics Gravity</button>
+          </div>
+          <div class="chart-legend" id="contactChartLegend">
+            <span><i style="background:#f43f5e"></i>Before (Skeleton IK)</span>
+            <span><i style="background:#10b981"></i>After (+Exact-SDF Physics)</span>
+          </div>
+        </div>
+      </div>
+      <div id="chart-contact-qa"></div>
+    </div>
+
+    <!-- Verified Before vs. After Exact-SDF Physics QA Table (Safe Everyday HOI: ep03 CAD Smartphone) -->
+    <div class="table-wrap">
+      <table class="acad-table">
+        <thead>
+          <tr>
+            <th>Exact-SDF Physics QA Metric (<code>ep03</code> Swapped CAD Smartphone &middot; 22 Tracked Frames)</th>
+            <th>Before (Skeleton IK)</th>
+            <th>After (+Exact-SDF Physics)</th>
+            <th>Verified Improvement</th>
+            <th>Physical Interpretation</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="row-highlight">
+            <td><strong>Max Penetration Depth (mm) &darr;</strong></td>
+            <td class="warn-val">4.89 mm</td>
+            <td class="best">0.000 mm</td>
+            <td><span class="delta-pill up">&minus;100.0%</span></td>
+            <td>Complete elimination of hand-to-slab interpenetration across all 22 frames</td>
+          </tr>
+          <tr class="row-highlight">
+            <td><strong>Penetrating MANO Vertices (/778) &darr;</strong></td>
+            <td class="warn-val">7.5 mean (max 11)</td>
+            <td class="best">0.0 mean (max 0)</td>
+            <td><span class="delta-pill up">&minus;100.0%</span></td>
+            <td>Every single 778-vertex MANO mesh vertex remains strictly outside the CAD hull</td>
+          </tr>
+          <tr class="row-highlight">
+            <td><strong>Penetration Volume (cm&sup3;) &darr;</strong></td>
+            <td class="warn-val">0.48 mean (max 0.79)</td>
+            <td class="best">0.00 mean (max 0.00)</td>
+            <td><span class="delta-pill up">&minus;100.0%</span></td>
+            <td>Zero volumetric overlap against the <code>127.89 cm&sup3;</code> watertight CAD phone</td>
+          </tr>
+          <tr class="row-highlight">
+            <td><strong>Mean Fingertip Contact Gap (mm) &darr;</strong></td>
+            <td class="warn-val">28.72 mm <span class="tbl-sub">(61.65 mm raw PLY ref)</span></td>
+            <td class="best">1.16 mm <span class="tbl-sub">(0.91&ndash;1.45 mm)</span></td>
+            <td><span class="delta-pill up">&minus;96.0%</span></td>
+            <td>Thumb <code>0.91</code> &middot; Index <code>1.45</code> &middot; Middle <code>1.10</code> &middot; Ring <code>1.44</code> &middot; Pinky <code>0.91 mm</code></td>
+          </tr>
+          <tr class="row-highlight">
+            <td><strong>Stable Grasp Contact Frames (&lt;5 mm) &uarr;</strong></td>
+            <td class="warn-val">0.0% (0 / 22f)</td>
+            <td class="best">100.0% (22 / 22f)</td>
+            <td><span class="delta-pill up">+100.0 pp</span></td>
+            <td>Fingertip contact ratio (&lt;5 mm) rises from <code>20.0% &rarr; 100.0%</code> (all 5 digits)</td>
+          </tr>
+          <tr>
+            <td><strong>Active Contact Footprint (&lt;5 mm) &uarr;</strong></td>
+            <td>23.8 MANO / 44.3 CAD verts</td>
+            <td class="best">55.2 MANO / 193.2 CAD verts</td>
+            <td><span class="delta-pill up">4.4&times; CAD print</span></td>
+            <td>Rich front-bezel thumb + rear-glass 4-finger palmar grip prints</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Counterfactual Open-CAD Swapping & 440-Rollout Free-Dynamics Gravity Verification Card -->
+    <div class="gravity-card" id="counterfactual-gravity">
+      <div class="gravity-card-head">
+        <div>
+          <div class="badge-row" style="margin-bottom:6px;">
+            <span class="mod-badge ego">COUNTERFACTUAL OPEN-CAD</span>
+            <span class="mod-badge mask">440 PHYSX ROLLOUTS</span>
+            <span class="mod-badge metric">&minus;9.81 m/s&sup2; &middot; 240 Hz &middot; 1.0 s</span>
+            <span class="mod-badge hdri">5 OBJECTS &times; 3 HDRIs</span>
+          </div>
+          <h3>Counterfactual Open-CAD Asset Swapping &amp; 440-Rollout Free-Dynamics Gravity Verification</h3>
+          <div class="zh-sub">5 类开源反事实 CAD 几何体替换与 440 次 SAPIEN 3.0.3 PhysX 自由重力动力学稳定性验证</div>
+          <p class="gravity-lead">
+            One real <code>ep03</code> trajectory (<code>22</code> frames) is swapped across <strong>5 watertight everyday CAD geometries</strong> (3 seen training shapes + 2 strictly unseen test geometries: cylindrical <em>Soda Can</em> &amp; chunky <em>Compact Tool Box</em>) and relit under all 3 captured 360&deg; linear HDRIs. Under unconstrained <strong>SAPIEN 3.0.3 PhysX gravity</strong> (<code>&minus;9.81 m/s&sup2;</code>, <code>240 Hz</code>, <code>1.0 s</code>, sweeping <code>m &isin; {0.15, 0.30} kg</code> &times; <code>&mu; &isin; {0.6, 0.9}</code> across <code>440</code> rollouts), raw Skeleton IK grasps free-fall <strong><code>81.4%</code></strong> of the time, whereas Stage-C Exact-SDF cuts drops <strong><code>8.9&times;</code></strong> to <strong><code>9.1%</code></strong> (achieving <strong><code>0.0%</code> drop</strong> on both Thick Action-Cam and unseen Soda Can) and collapses median 1 s CoM drift <strong><code>494&times;</code></strong> from <code>2426.9 &rarr; 4.91 mm</code>.
+          </p>
+        </div>
+      </div>
+
+      <!-- 4-Card Free-Dynamics Highlight Strip -->
+      <div class="diag-grid gravity-kpi-grid" role="list" aria-label="440-rollout free-dynamics gravity metrics">
+        <div class="diag-card good" role="listitem">
+          <div class="val num">81.4% &rarr; 9.1%</div>
+          <div class="lbl">PhysX Drop Rate (8.9&times; &darr;)</div>
+          <div class="desc"><code>0.0%</code> drop on both Thick Action-Cam &amp; unseen Soda Can across all 4 mass/friction regimes.</div>
+        </div>
+        <div class="diag-card good" role="listitem">
+          <div class="val num">2426.9 &rarr; 4.91 mm</div>
+          <div class="lbl">Median CoM@1s (494&times; &darr;)</div>
+          <div class="desc">Mean CoM@1s also drops <code>2605.1 &rarr; 436.2 mm</code>; raw IK free-falls while Stage-C holds fast.</div>
+        </div>
+        <div class="diag-card cyan-card" role="listitem">
+          <div class="val num">111.6&deg; &rarr; 13.4&deg;</div>
+          <div class="lbl">Rotational Drift@1s (8.4&times; &darr;)</div>
+          <div class="desc">Unseen Soda Can tumbles <code>126.3&deg;</code> under raw IK vs just <code>2.8&deg;</code> after Stage-C Exact-SDF.</div>
+        </div>
+        <div class="diag-card violet-card" role="listitem">
+          <div class="val num">0.0015 &rarr; 0.0978</div>
+          <div class="lbl">Ferrari-Canny &epsilon; (65.2&times; &uarr;)</div>
+          <div class="desc">6D wrench force-closure margin (<code>&mu;=0.9</code>; <code>0.0004 &rarr; 0.0696</code> at <code>&mu;=0.6</code>) with <code>100%</code> &lt;5 mm grasp contact.</div>
+        </div>
+      </div>
+
+      <!-- Clickable High-Res Counterfactual & Gravity Verification Figure -->
+      <figure class="fig-frame gravity-fig">
+        <div class="fig-img-wrap dark-bg lightbox-trigger" data-title="Counterfactual Open-CAD Asset Swapping & 440-Rollout SAPIEN 3.0.3 Free-Dynamics Gravity Verification" data-caption="1 real ep03 trajectory adapted via Stage-C Exact-SDF across 5 watertight everyday open-CAD geometries (Slim Smartphone, Thick Action-Cam, unseen Soda Can, Wide Mini-Tablet, unseen Compact Tool Box) under 3 captured 360° linear HDRIs (Midday Beach, Golden Hour Café, Neon Night). Across 440 SAPIEN 3.0.3 PhysX free-dynamics gravity rollouts (-9.81 m/s², 240 Hz, 1.0 s, m in {0.15, 0.30} kg, mu in {0.6, 0.9}), Drop Rate plunges 8.9x (81.4% -> 9.1%, 0.0% on Action-Cam & unseen Soda Can), Median CoM@1s drops 494x (2426.9 -> 4.91 mm), Rotational Drift drops 111.6° -> 13.4°, and 6D Ferrari-Canny force-closure margin climbs 0.0015 -> 0.0978.">
+          <img src="assets/images/fig_sapien_counterfactual_gravity.png" loading="lazy" alt="Leonida-4D Counterfactual Open-CAD Asset Swapping across 5 everyday geometries, 3 HDRIs, and 440-rollout SAPIEN 3.0.3 PhysX free-dynamics gravity verification curves">
+          <span class="zoom-hint">Click to zoom</span>
+        </div>
+        <figcaption class="fig-caption">
+          <strong>Counterfactual Open-CAD &amp; 440-Rollout Free-Dynamics Gravity Proof:</strong> (Top) 5 watertight everyday CAD geometries adapted via Stage-C Exact-SDF with 3D SDF insets; (Middle) 3 captured 360&deg; HDRI relights &amp; unseen Soda Can before-vs-after penetration removal (<code>30.4 &rarr; 0.00 mm</code>); (Bottom) 240 Hz PhysX gravity CoM stability curves, 440-rollout Drop Rates, and 6D Ferrari-Canny force-closure margin <code>&epsilon;</code>. Click to inspect full resolution.
+        </figcaption>
+      </figure>
+
+      <!-- Exact 5-Object Free-Dynamics Gravity & Force-Closure Table -->
+      <div class="table-wrap">
+        <table class="acad-table">
+          <thead>
+            <tr>
+              <th>Counterfactual Open-CAD Object (Dims &amp; Split)</th>
+              <th>Max Pen. (mm) &darr;<br><span class="th-sub">Before &rarr; After</span></th>
+              <th>Tip Gap (mm) &darr;<br><span class="th-sub">Before &rarr; After</span></th>
+              <th>Ferrari-Canny <span class="no-upper">&epsilon; (&mu;=0.9)</span> &uarr;<br><span class="th-sub">Before &rarr; After</span></th>
+              <th>Drop Rate (%) &darr;<br><span class="th-sub">Before &rarr; After</span></th>
+              <th>Median CoM@1s (mm) &darr;<br><span class="th-sub">Before &rarr; After</span></th>
+              <th>Rot Drift@1s (&deg;) &darr;<br><span class="th-sub">Before &rarr; After</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Slim Smartphone</strong> <span class="split-pill train">Train</span><br><span class="tbl-sub">8.7&times;1.0&times;15.0 cm</span></td>
+              <td>4.98 &rarr; 3.90</td>
+              <td>25.53 &rarr; <strong>1.49</strong></td>
+              <td>0.0000 &rarr; <strong>0.0573</strong></td>
+              <td>93.2% &rarr; <strong>18.2%</strong></td>
+              <td>3445.2 &rarr; <strong>2.41</strong></td>
+              <td>117.9&deg; &rarr; <strong>21.2&deg;</strong></td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong>Thick Action-Cam</strong> <span class="split-pill train">Train</span><br><span class="tbl-sub">7.2&times;2.6&times;11.5 cm</span></td>
+              <td>10.53 &rarr; <strong class="best">0.00</strong></td>
+              <td>24.04 &rarr; <strong class="best">1.12</strong></td>
+              <td>0.0000 &rarr; <strong class="best">0.1460</strong></td>
+              <td>100.0% &rarr; <strong class="best">0.0%</strong></td>
+              <td>2415.4 &rarr; <strong class="best">1.99</strong></td>
+              <td>137.2&deg; &rarr; <strong class="best">4.7&deg;</strong></td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong>Soda Can</strong> <span class="split-pill unseen">Unseen Test</span><br><span class="tbl-sub">&Oslash;6.6&times;12.2 cm</span></td>
+              <td>30.37 &rarr; <strong class="best">0.00</strong></td>
+              <td>20.11 &rarr; <strong>1.45</strong></td>
+              <td>0.0074 &rarr; <strong class="best">0.1372</strong></td>
+              <td>100.0% &rarr; <strong class="best">0.0%</strong></td>
+              <td>3084.7 &rarr; <strong>4.46</strong></td>
+              <td>126.3&deg; &rarr; <strong class="best">2.8&deg;</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Wide Mini-Tablet</strong> <span class="split-pill train">Train</span><br><span class="tbl-sub">11.2&times;1.2&times;16.5 cm</span></td>
+              <td>6.00 &rarr; 5.32</td>
+              <td>23.89 &rarr; <strong>1.65</strong></td>
+              <td>0.0000 &rarr; <strong>0.0216</strong></td>
+              <td>22.7% &rarr; <strong>18.2%</strong></td>
+              <td>28.2 &rarr; <strong>13.27</strong></td>
+              <td>47.2&deg; &rarr; <strong>18.0&deg;</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Compact Tool Box</strong> <span class="split-pill unseen">Unseen Test</span><br><span class="tbl-sub">6.8&times;3.4&times;10.5 cm</span></td>
+              <td>15.30 &rarr; 3.46</td>
+              <td>21.56 &rarr; <strong>1.88</strong></td>
+              <td>0.0002 &rarr; <strong>0.1269</strong></td>
+              <td>90.9% &rarr; <strong>9.1%</strong></td>
+              <td>3161.1 &rarr; <strong>2.42</strong></td>
+              <td>129.4&deg; &rarr; <strong>20.1&deg;</strong></td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong>5-Object Mean (440 Rollouts)</strong><br><span class="tbl-sub">m&isin;{0.15,0.30} kg &middot; &mu;&isin;{0.6,0.9}</span></td>
+              <td>13.44 &rarr; <strong class="best">2.53</strong></td>
+              <td>23.03 &rarr; <strong class="best">1.52</strong></td>
+              <td>0.0015 &rarr; <strong class="best">0.0978</strong></td>
+              <td>81.4% &rarr; <strong class="best">9.1%</strong> <span class="delta-pill up">8.9&times;</span></td>
+              <td>2426.9 &rarr; <strong class="best">4.91</strong> <span class="delta-pill up">494&times;</span></td>
+              <td>111.6&deg; &rarr; <strong class="best">13.4&deg;</strong> <span class="delta-pill up">8.4&times;</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="physics-footnote">
+      <span><strong>Verified Solver &amp; PhysX Specs:</strong> Exact <code>libigl</code> SDF autograd median err = <code>0.0</code></span>
+      <span>&middot;</span>
+      <span>SAPIEN 3.0.3 camera reproj drift = <code>0.00040 px</code></span>
+      <span>&middot;</span>
+      <span>440 Free-Dynamics PhysX rollouts (<code>240 Hz</code>, <code>&minus;9.81 m/s&sup2;</code>, <code>1.0 s</code>, <code>m&isin;{0.15,0.30} kg</code>, <code>&mu;&isin;{0.6,0.9}</code>)</span>
+      <span>&middot;</span>
+      <span>Safe Everyday Canonical Objects: <code>ep03</code> Phone #1 (<code>233.1&times;</code>, coh <code>0.9990</code>), <code>ep03</code> Phone #2 (<code>125.0&times;</code>, coh <code>1.0000</code>), <code>ep04</code> Prop (<code>21.1&times;</code>, coh <code>0.9999</code>)</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 6. Five Quantitative Benchmarks ===================== -->
+<section class="section" id="benchmarks">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-eyebrow">06 &middot; Five-Pillar Empirical Validation</div>
+      <h2>Five Quantitative Generalization &amp; Causal Benchmarks</h2>
+      <div class="zh-sub">五项定量泛化与因果消融基准评测（Sim2Real 人体分割、多任务 3D 几何、同步多视角 SE(3)、生产级 SAM3 手部压测、2&times;2 OBB vs Mesh 接触因果消融）</div>
+      <p class="section-lead">
+        Switch across all five rigorously controlled benchmarks evaluating real-world Sim2Real transfer on <em>CORE4D</em> (CVPR 2025), multi-task dense depth &amp; normal generalization, synchronized EGO+EXO 3D triangulation and SE(3) cross-view prediction, zero-shot stress testing of a production SAM3 hand segmenter, and a controlled <code>2&times;2</code> causal ablation proving the necessity of watertight CAD meshes plus Stage-C Exact-SDF contact physics.
+      </p>
+    </div>
+
+    <!-- Tab Buttons -->
+    <div class="bench-tabs" role="tablist" aria-label="Select benchmark experiment">
+      <button class="bench-tab active" type="button" role="tab" aria-selected="true" data-bench="exp1">
+        <span class="bench-tab-num">EXP 1 &middot; SIM2REAL</span>
+        <span class="bench-tab-title">Human Segmentation</span>
+        <span class="bench-tab-stat">+17.72 pp OOD &middot; Beats Real-Only</span>
+      </button>
+      <button class="bench-tab" type="button" role="tab" aria-selected="false" data-bench="exp2">
+        <span class="bench-tab-num">EXP 2 &middot; 3D GEOMETRY</span>
+        <span class="bench-tab-title">Multi-Task Depth &amp; Normals</span>
+        <span class="bench-tab-stat">5.2&times; EGO Scale &middot; +8.3 pp Synergy</span>
+      </button>
+      <button class="bench-tab" type="button" role="tab" aria-selected="false" data-bench="exp3">
+        <span class="bench-tab-num">EXP 3 &middot; CS2-25K PARADIGM</span>
+        <span class="bench-tab-title">Multi-View 3D &amp; SE(3)</span>
+        <span class="bench-tab-stat">6.36 mm / 100% &middot; &minus;19.3% SE(3)</span>
+      </button>
+      <button class="bench-tab" type="button" role="tab" aria-selected="false" data-bench="exp4">
+        <span class="bench-tab-num">EXP 4 &middot; DIAGNOSTIC</span>
+        <span class="bench-tab-title">SAM3 Hand Stress Test</span>
+        <span class="bench-tab-stat">0.8891 Close-Up &middot; &minus;22.1 pp L/R Gap</span>
+      </button>
+      <button class="bench-tab" type="button" role="tab" aria-selected="false" data-bench="exp5">
+        <span class="bench-tab-num">EXP 5 &middot; CAUSAL 2&times;2</span>
+        <span class="bench-tab-title">OBB vs Mesh Contact</span>
+        <span class="bench-tab-stat">2.99&times; AUPRC &middot; &minus;91.1 pp FCR-Pen</span>
+      </button>
+    </div>
+
+    <!-- ==================== TAB 1: EXP 1 ==================== -->
+    <div class="bench-pane active" id="pane-exp1" role="tabpanel">
+      <div class="finding-callout">
+        <span class="finding-tag">KEY FINDING</span>
+        <p>
+          Mixing just <strong>63 synthetic daylight Leonida-4D frames</strong> with 20 real <em>CORE4D</em> frames (<code>mixed_20</code>) <strong>outperforms <code>real_only_20</code> on the held-out real CORE4D test set</strong> (<code>0.8671</code> vs <code>0.8657</code> Person IoU; <code>0.9283</code> vs <code>0.9277</code> mIoU) while completely curing the catastrophic <code>&minus;16.5 pp</code> outdoor OOD collapse (<strong><code>+17.72 pp</code></strong> overall: <code>0.7023 &rarr; 0.8795</code>; Neon Night <strong><code>0.607 &rarr; 0.910</code>, <code>+30.3 pp</code></strong>). Zero-shot synthetic-only training (<code>0</code> real frames) transfers directly to real <em>CORE4D</em> at <strong><code>0.9049 mIoU</code></strong>.
+        </p>
+      </div>
+
+      <div class="bench-visuals">
+        <figure class="fig-frame" style="margin:0;">
+          <div class="fig-img-wrap lightbox-trigger" data-title="Exp 1 · Controlled 8-Regime Sim2Real Human Segmentation (DeepLabV3-ResNet50)" data-caption="Evaluated on Real CORE4D Disjoint-Date Test (N=120 frames, 5 disjoint capture dates) and Unseen Cross-Lighting Test (N=21 frames: Golden Hour bm04, Neon Night bm05, Overcast Street bm07).">
+            <img src="assets/images/fig_exp1_sim2real.png" loading="lazy" alt="Experiment 1 Sim2Real human segmentation bar chart across 8 regimes">
+          </div>
+          <figcaption class="fig-caption">
+            <strong>Official Benchmark Plot:</strong> DeepLabV3-ResNet50 across all 8 training regimes evaluated jointly on disjoint-date Real CORE4D (<code>N=120</code>) and Unseen Outdoor Sunset / Night / Overcast (<code>N=21</code>). Click to enlarge.
+          </figcaption>
+        </figure>
+      </div>
+
+      <!-- Interactive SVG Dual-Domain Comparison Chart -->
+      <div class="chart-box">
+        <div class="chart-box-head">
+          <h4>Interactive Dual-Domain Person IoU Breakdown (Hover bars for exact values)</h4>
+          <div class="chart-legend">
+            <span><i style="background:#2563eb"></i>Real CORE4D Person IoU (120f)</span>
+            <span><i style="background:#10b981"></i>Unseen OOD Person IoU (21f)</span>
+            <span><i style="background:#8b5cf6"></i>Dual-Domain Mean PIoU</span>
+          </div>
+        </div>
+        <div id="chart-exp1"></div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="acad-table">
+          <thead>
+            <tr>
+              <th>Training Regime (DeepLabV3-R50)</th>
+              <th>Real / Synth Frames</th>
+              <th>Real CORE4D mIoU &uarr;</th>
+              <th>Real CORE4D PIoU &uarr;</th>
+              <th>Real CORE4D BF1 &uarr;</th>
+              <th>Unseen OOD PIoU &uarr;</th>
+              <th>Unseen OOD BF1 &uarr;</th>
+              <th>Dual-Domain Mean PIoU &uarr;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>zeroshot_coco</code></td>
+              <td>0 / 0</td>
+              <td>0.9113</td>
+              <td>0.8359</td>
+              <td>0.872</td>
+              <td>0.8671</td>
+              <td>0.806</td>
+              <td>0.8515</td>
+            </tr>
+            <tr>
+              <td><code>synth_only</code> (Zero-Shot Sim2Real)</td>
+              <td>0 / 63</td>
+              <td>0.9049</td>
+              <td>0.8240</td>
+              <td>0.864</td>
+              <td>0.8561</td>
+              <td>0.821</td>
+              <td>0.8401</td>
+            </tr>
+            <tr class="row-warn">
+              <td><code>real_only_20</code></td>
+              <td>20 / 0</td>
+              <td>0.9277</td>
+              <td>0.8657</td>
+              <td>0.919</td>
+              <td class="warn-val">0.7023 <span class="delta-pill down">Night 0.607</span></td>
+              <td>0.756</td>
+              <td>0.7840</td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong><code>mixed_20</code> (Real 20 + Leonida-4D)</strong></td>
+              <td>20 / 63</td>
+              <td>0.9283</td>
+              <td>0.8671 <span class="delta-pill up">+0.14 pp</span></td>
+              <td>0.913</td>
+              <td class="best">0.8795 <span class="delta-pill up">+17.72 pp</span></td>
+              <td>0.827</td>
+              <td>0.8733</td>
+            </tr>
+            <tr>
+              <td><code>real_only_50</code></td>
+              <td>50 / 0</td>
+              <td>&mdash;</td>
+              <td>0.880</td>
+              <td>0.927</td>
+              <td class="warn-val">0.745</td>
+              <td>0.785</td>
+              <td>0.8125</td>
+            </tr>
+            <tr>
+              <td><strong><code>mixed_50</code> (Real 50 + Leonida-4D)</strong></td>
+              <td>50 / 63</td>
+              <td>&mdash;</td>
+              <td>0.878</td>
+              <td>0.919</td>
+              <td>0.865 <span class="delta-pill up">+12.0 pp</span></td>
+              <td>0.826</td>
+              <td>0.8715</td>
+            </tr>
+            <tr>
+              <td><code>real_only_100</code></td>
+              <td>100 / 0</td>
+              <td class="best">0.9382</td>
+              <td class="best">0.8852</td>
+              <td class="best">0.929</td>
+              <td class="warn-val">0.7738</td>
+              <td>0.808</td>
+              <td>0.8295</td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong><code>mixed_100</code> (Real 100 + Leonida-4D)</strong></td>
+              <td>100 / 63</td>
+              <td>0.9344</td>
+              <td>0.8783</td>
+              <td>0.923</td>
+              <td>0.8743 <span class="delta-pill up">+10.05 pp</span></td>
+              <td class="best">0.829</td>
+              <td class="best">0.8763</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 2: EXP 2 ==================== -->
+    <div class="bench-pane" id="pane-exp2" role="tabpanel">
+      <div class="finding-callout blue">
+        <span class="finding-tag">KEY FINDING</span>
+        <p>
+          Training ConvNeXt-Small-FPN exclusively on seen-scene daylight EXO frames isolates two critical 3D geometry behaviors: (1) <strong>EGO FoV Scale Shift</strong> causes raw metric depth <code>&delta;1</code> to drop to <code>0.095</code>, while median scale alignment recovers <strong><code>5.2&times;</code> accuracy (<code>0.095 &rarr; 0.491</code>)</strong>; (2) adding the <strong>Human Mask head</strong> consistently improves OOD metric depth over Depth+Normal on <em>every single held-out split</em> (including <strong><code>+8.3 pp</code> <code>&delta;1</code></strong> on unseen cross-scene <code>bm08</code>); (3) camera-aligned normals (<code>R_cw @ n_world</code>, <code>4.86&deg;</code> depth agreement) generalize to unseen Overcast street views at <strong><code>8.66&deg;</code> median angular error</strong> (<code>66.0% &lt; 22.5&deg;</code>).
+        </p>
+      </div>
+
+      <div class="bench-visuals two-col">
+        <figure class="fig-frame" style="margin:0;">
+          <div class="fig-img-wrap lightbox-trigger" data-title="Exp 2A · Metric Depth Generalization (AbsRel, lower is better)" data-caption="ConvNeXt-Small-FPN trained only on Seen-Scene Daylight EXO and evaluated zero-shot across unseen scene (bm08), Overcast (bm07), Golden Hour (bm04), Neon Night (bm05), and EGO-POV.">
+            <img src="assets/images/fig_exp2_depth.png" loading="lazy" alt="Experiment 2A metric depth generalization chart">
+          </div>
+          <figcaption class="fig-caption"><strong>Exp 2A:</strong> Metric Depth AbsRel (&darr;) across In-Domain, Cross-Scene, Cross-Lighting, and Cross-View EGO splits.</figcaption>
+        </figure>
+        <figure class="fig-frame" style="margin:0;">
+          <div class="fig-img-wrap lightbox-trigger" data-title="Exp 2B · Camera-Space Surface Normal Generalization (Mean Angular Error °)" data-caption="World-to-camera rotated G-buffer normals (R_cw @ n_world) evaluated zero-shot across unseen scenes, lighting regimes, and EGO-POV.">
+            <img src="assets/images/fig_exp2_normal.png" loading="lazy" alt="Experiment 2B surface normal generalization chart">
+          </div>
+          <figcaption class="fig-caption"><strong>Exp 2B:</strong> Surface Normal Mean Angular Error (&deg;, &darr;) showing strong Overcast (<code>20.9&deg;</code> mean / <code>8.66&deg;</code> median) and Night (<code>30.1&deg;</code>) transfer.</figcaption>
+        </figure>
+      </div>
+
+      <!-- Interactive SVG Depth AbsRel Comparison -->
+      <div class="chart-box">
+        <div class="chart-box-head">
+          <h4>Interactive Metric Depth AbsRel (&darr; lower is better) &mdash; Mask Head Improves Every OOD Split vs Depth+Normal</h4>
+          <div class="chart-legend">
+            <span><i style="background:#e07a5f"></i>Depth-Only</span>
+            <span><i style="background:#eab308"></i>Depth + Normal</span>
+            <span><i style="background:#10b981"></i>Multi-Task (D+N+Mask)</span>
+          </div>
+        </div>
+        <div id="chart-exp2"></div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="acad-table">
+          <thead>
+            <tr>
+              <th>Evaluation Split (Zero-Shot OOD)</th>
+              <th>Depth-Only AbsRel &darr;</th>
+              <th>Depth+Normal AbsRel &darr;</th>
+              <th>Multi-Task (D+N+Mask) AbsRel &darr;</th>
+              <th>Mask Synergy vs D+N</th>
+              <th>Normal-Only Mean (&deg;) &darr;</th>
+              <th>D+N / Multi-Task Mean (&deg;) &darr;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>In-Domain Day EXO</strong></td>
+              <td class="best">0.194</td>
+              <td>0.249</td>
+              <td>0.270</td>
+              <td>In-domain reference</td>
+              <td class="best">26.1&deg;</td>
+              <td>32.7&deg; / 34.7&deg;</td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong>Cross-Scene Day (<code>bm08</code>)</strong></td>
+              <td>0.770</td>
+              <td>0.882</td>
+              <td>0.821</td>
+              <td><span class="delta-pill up">&minus;0.061 AbsRel / +8.3 pp &delta;1</span></td>
+              <td>38.7&deg;</td>
+              <td>47.6&deg; / 47.8&deg;</td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong>Overcast Street (<code>bm07</code>)</strong></td>
+              <td>0.260</td>
+              <td>0.288</td>
+              <td>0.266</td>
+              <td><span class="delta-pill up">&minus;0.022 AbsRel</span></td>
+              <td class="best">20.9&deg; <span class="delta-pill up">Med 8.66&deg;</span></td>
+              <td>24.2&deg; / 27.8&deg;</td>
+            </tr>
+            <tr>
+              <td><strong>Golden Hour Sunset (<code>bm04</code>)</strong></td>
+              <td>0.955</td>
+              <td>1.096</td>
+              <td>1.036</td>
+              <td><span class="delta-pill up">&minus;0.060 AbsRel</span></td>
+              <td>36.0&deg;</td>
+              <td>36.5&deg; / 36.2&deg;</td>
+            </tr>
+            <tr>
+              <td><strong>Neon Night (<code>bm05</code>)</strong></td>
+              <td>0.438</td>
+              <td>0.463</td>
+              <td>0.457</td>
+              <td><span class="delta-pill up">&minus;0.006 AbsRel</span></td>
+              <td>30.1&deg;</td>
+              <td>34.9&deg; / 35.4&deg;</td>
+            </tr>
+            <tr>
+              <td><strong>Cross-View EGO-POV</strong></td>
+              <td>1.245</td>
+              <td>1.362</td>
+              <td>1.340</td>
+              <td><span class="delta-pill up">5.2&times; &delta;1 via scale align</span></td>
+              <td>34.2&deg;</td>
+              <td>39.2&deg; / 39.9&deg;</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 3: EXP 3 ==================== -->
+    <div class="bench-pane" id="pane-exp3" role="tabpanel">
+      <div class="finding-callout">
+        <span class="finding-tag">KEY FINDING</span>
+        <p>
+          Scaling synchronized camera views under realistic <code>3 px</code> 2D keypoint noise and true depth-buffer occlusion slashes 3D triangulation error by <strong><code>10.6&times;</code></strong>&mdash;from <strong><code>67.36 mm</code></strong> (1 EXO) down to <strong><code>6.36 mm</code></strong> (8 EXO, <code>100% PCK@5cm</code>). Adding a synchronized EGO agent boosts 2-view occlusion recovery from <strong><code>0.0% &rarr; 19.81%</code></strong>, and <strong><code>8 EXO + EGO</code> achieves <code>100.0%</code> joint coverage and <code>100.0%</code> occlusion recovery</strong>. Furthermore, conditioning a cross-view neural 3D predictor with relative camera <code>SE(3)</code> FiLM modulation cuts unseen-scene 3D error by <strong><code>&minus;301.0 mm (&minus;19.3%)</code></strong>.
+        </p>
+      </div>
+
+      <div class="bench-visuals">
+        <figure class="fig-frame" style="margin:0;">
+          <div class="fig-img-wrap lightbox-trigger" data-title="Exp 3A · Synchronized Multi-View 3D Triangulation Error (MPJPE) & Occlusion Recovery" data-caption="Calibrated DLT triangulation across 1 to 8 EXO views with and without synchronized EGO POV under 3 px 2D detector noise and real depth-buffer occlusion masks.">
+            <img src="assets/images/fig_exp3_multiview.png" loading="lazy" alt="Experiment 3 synchronized multi-view triangulation and occlusion recovery chart">
+          </div>
+          <figcaption class="fig-caption"><strong>Exp 3A:</strong> Calibrated 3D triangulation error (mm &darr;), joint coverage (% &uarr;), and occlusion recovery (% &uarr;) across <code>1 EXO</code> &rarr; <code>8 EXO + EGO</code>.</figcaption>
+        </figure>
+      </div>
+
+      <!-- Interactive SVG Scaling Curve -->
+      <div class="chart-box">
+        <div class="chart-box-head">
+          <h4>Interactive View-Scaling &amp; EGO Occlusion Recovery Profile</h4>
+          <div class="chart-legend">
+            <span><i style="background:#ef4444"></i>3D MPJPE (mm &darr;)</span>
+            <span><i style="background:#10b981"></i>Joint Coverage (% &uarr;)</span>
+            <span><i style="background:#f59e0b"></i>Occlusion Recovery (% &uarr;)</span>
+          </div>
+        </div>
+        <div id="chart-exp3"></div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="acad-table">
+          <thead>
+            <tr>
+              <th>Camera Rig Configuration</th>
+              <th>3D MPJPE (mm) &darr;</th>
+              <th>Joint Coverage (%) &uarr;</th>
+              <th>Occlusion Recovery (%) &uarr;</th>
+              <th>Key Takeaway</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>1 EXO</code> (Monocular + Depth)</td>
+              <td class="warn-val">67.36 mm</td>
+              <td>55.4%</td>
+              <td>0.0%</td>
+              <td>Single-view depth noise &amp; unrecovered self-occlusion</td>
+            </tr>
+            <tr>
+              <td><code>2 EXO</code></td>
+              <td>12.6 mm</td>
+              <td>43.0%</td>
+              <td>0.0%</td>
+              <td>5.3&times; accuracy jump on co-visible joints</td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong><code>2 EXO + EGO</code></strong></td>
+              <td>19.5 mm</td>
+              <td>51.4% <span class="delta-pill up">+8.4 pp</span></td>
+              <td><strong>19.81%</strong> <span class="delta-pill up">+19.8 pp</span></td>
+              <td>EGO POV immediately unlocks occluded joint recovery</td>
+            </tr>
+            <tr>
+              <td><code>4 EXO</code></td>
+              <td>9.7 mm</td>
+              <td>64.3%</td>
+              <td>27.8%</td>
+              <td>Sub-centimeter 3D skeleton accuracy</td>
+            </tr>
+            <tr>
+              <td><code>4 EXO + EGO</code></td>
+              <td>15.9 mm</td>
+              <td>62.0%</td>
+              <td>29.9%</td>
+              <td>Adds near-field EGO recovery across front-occluded limbs</td>
+            </tr>
+            <tr>
+              <td><code>6 EXO</code></td>
+              <td>9.1 mm</td>
+              <td>69.7%</td>
+              <td>37.9%</td>
+              <td>Monotonic precision improvement with wide baseline</td>
+            </tr>
+            <tr>
+              <td><code>6 EXO + EGO</code></td>
+              <td>8.6 mm</td>
+              <td>66.8%</td>
+              <td>34.7%</td>
+              <td>Tighter error under combined EGO+EXO triangulation</td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong><code>8 EXO</code></strong></td>
+              <td class="best">6.36 mm</td>
+              <td>95.4%</td>
+              <td>79.2%</td>
+              <td><strong>100% PCK@5cm</strong> across full-body &amp; hand joints</td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong><code>8 EXO + EGO</code></strong></td>
+              <td class="best">6.8 mm</td>
+              <td class="best">100.0%</td>
+              <td class="best">100.0%</td>
+              <td><strong>Complete 100% coverage &amp; 100% occlusion recovery</strong></td>
+            </tr>
+            <tr>
+              <td><strong>Exp 3C &middot; SE(3) FiLM Cross-View Predictor</strong></td>
+              <td class="best">&minus;301.0 mm (&minus;19.3%)</td>
+              <td>Unseen Scenes</td>
+              <td>Relative 6D Rot + 3D Trans</td>
+              <td>Outperforms unconditioned RGB cross-view baseline</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 4: EXP 4 ==================== -->
+    <div class="bench-pane" id="pane-exp4" role="tabpanel">
+      <div class="finding-callout rose">
+        <span class="finding-tag">DIAGNOSTIC</span>
+        <p>
+          Running a production zero-shot bilateral hand segmenter (<strong>SAM3 FT-1219</strong>) across all <strong><code>144</code> frames</strong> (<code>129</code> hand-present + <code>15</code> confirmed-absent) yields <strong><code>0.8891 IoU / 0.9413 Dice / 0.9790 Precision</code></strong> on close-up hands and <strong><code>0.0% (0/15)</code> absent-hand false positives</strong>&mdash;proving ultra-low visual domain gap to real imagery&mdash;while exposing three actionable production failure modes: a <strong><code>&minus;22.1 pp</code> L/R hand asymmetry</strong>, a <strong>2-slot multi-person bottleneck</strong> (<code>0.889 &rarr; 0.117</code>), and distant/low-light recall drop.
+        </p>
+      </div>
+
+      <div class="diag-grid">
+        <div class="diag-card good">
+          <div class="val">0.8891</div>
+          <div class="lbl">Close-Up Hand IoU</div>
+          <div class="desc">0.9413 Dice &middot; 0.9790 Precision. Confirms near-zero sim-to-real visual appearance gap.</div>
+        </div>
+        <div class="diag-card good">
+          <div class="val">0.0%</div>
+          <div class="lbl">Absent-Hand FP (0/15)</div>
+          <div class="desc">Zero false positives across all 15 confirmed-absent / rear-occluded control frames.</div>
+        </div>
+        <div class="diag-card warn">
+          <div class="val">&minus;22.1 pp</div>
+          <div class="lbl">Bilateral L/R Asymmetry</div>
+          <div class="desc">Right hand <code>0.5004 IoU</code> vs Left hand <code>0.2799 IoU</code> across 129 scored frames.</div>
+        </div>
+        <div class="diag-card amber">
+          <div class="val">0.889 &rarr; 0.117</div>
+          <div class="lbl">2-Slot Crowd Bottleneck</div>
+          <div class="desc">Fixed 2-slot (L/R) query head saturates on 1 actor, missing secondary actors in 3&ndash;6 person scenes.</div>
+        </div>
+      </div>
+
+      <div class="bench-visuals">
+        <figure class="fig-frame" style="margin:0;">
+          <div class="fig-img-wrap dark-bg lightbox-trigger" data-title="Exp 4 · Production SAM3 FT-1219 Zero-Shot Stress Test Grid (N=144f)" data-caption="Cyan = 3D-derived Ground Truth contour, Green = Predicted Left Hand, Red-Orange = Predicted Right Hand. Highlights 0.8891 close-up fidelity alongside multi-person 2-slot and small-hand recall bottlenecks.">
+            <img src="assets/images/fig_exp4_sam3.png" loading="lazy" alt="Experiment 4 SAM3 FT-1219 zero-shot hand segmentation stress test qualitative grid">
+          </div>
+          <figcaption class="fig-caption"><strong>Exp 4 Qualitative Diagnostic Grid:</strong> Cyan = 3D GT contour, Green = Pred Left, Red-Orange = Pred Right across close-up, EGO, beach trio, sunset, neon night, and 6-actor crowd frames.</figcaption>
+        </figure>
+      </div>
+
+      <!-- Interactive SVG SAM3 Diagnostic Breakdown -->
+      <div class="chart-box">
+        <div class="chart-box-head">
+          <h4>Interactive SAM3 FT-1219 Zero-Shot Diagnostic Profile (IoU / Specificity)</h4>
+          <div class="chart-legend">
+            <span><i style="background:#10b981"></i>High-Fidelity / Validated</span>
+            <span><i style="background:#2563eb"></i>Overall Score (129f)</span>
+            <span><i style="background:#f43f5e"></i>Exposed Bottleneck</span>
+          </div>
+        </div>
+        <div id="chart-exp4"></div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="acad-table">
+          <thead>
+            <tr>
+              <th>Evaluation Slice / Diagnostic Dimension</th>
+              <th>Sample Scope</th>
+              <th>Primary Metric</th>
+              <th>Diagnostic Finding &amp; Engineering Implication</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-highlight">
+              <td><strong>Single-Actor Close-Up Hands</strong></td>
+              <td>Close-up &amp; tight views</td>
+              <td class="best">0.8891 IoU / 0.9413 Dice / 0.9790 Prec</td>
+              <td>Validates ultra-low visual domain gap of ray-traced Leonida-4D skin/hands</td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong>Confirmed-Absent Specificity</strong></td>
+              <td>15 absent-hand frames</td>
+              <td class="best">0.0% FP (0 / 15)</td>
+              <td>No hallucinated hands on rear-occluded or out-of-frame poses</td>
+            </tr>
+            <tr>
+              <td><strong>All-Hands / Best-Actor Overall</strong></td>
+              <td>129 hand-present frames</td>
+              <td>0.381 All-Hands / 0.501 Best-Actor IoU</td>
+              <td>Gap between Best-Actor and All-Hands directly measures multi-actor saturation</td>
+            </tr>
+            <tr class="row-warn">
+              <td><strong>Bilateral L/R Hand Asymmetry</strong></td>
+              <td>129 scored frames</td>
+              <td class="warn-val">Right 0.5004 vs Left 0.2799 (&minus;22.1 pp)</td>
+              <td>Surfaces training-distribution right-hand dominance; remediable via L/R-balanced SMPL-X renders</td>
+            </tr>
+            <tr class="row-warn">
+              <td><strong>Multi-Person 2-Slot Saturation</strong></td>
+              <td>3&ndash;6 actor street crowds</td>
+              <td class="warn-val">0.889 &rarr; 0.117 IoU</td>
+              <td>Exposes architectural 2-slot query ceiling requiring instance-conditioned multi-person queries</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 5: EXP 5 ==================== -->
+    <div class="bench-pane" id="pane-exp5" role="tabpanel">
+      <div class="finding-callout violet">
+        <span class="finding-tag">CAUSAL 2&times;2</span>
+        <p>
+          Training matched <code>ConvNeXt-Small-FPN</code> contact predictors (<code>40 ep</code>, <code>seed=42</code>) exclusively on <strong>Daylight</strong> views of 3 seen shapes and evaluating strictly zero-shot on <strong><code>288</code> Unseen-Object &times; Unseen-HDRI OOD views</strong> (cylindrical <em>Soda Can</em> &amp; chunky <em>Compact Tool Box</em> under Golden Hour Sunset &amp; Neon Night) isolates a decisive <strong>super-additive causal synergy</strong>: neither watertight meshes with raw IK (Group B: <code>0.2329 AUPRC</code>, <code>11.30 mm MAE</code>) nor Stage-C physics with coarse OBBs (Group C: <code>0.2430 AUPRC</code>, <code>100% FCR-Pen</code>) suffices alone, whereas <strong>Group D (Ours: Watertight Mesh + Stage-C Exact-SDF)</strong> achieves <strong><code>2.99&times;</code> 3D AUPRC</strong> (<code>0.1659 &rarr; 0.4964</code>), <strong><code>&minus;91.1 pp</code></strong> penetration false-contact elimination (<code>100.0% &rarr; 8.86%</code>), and <strong><code>+20.6%</code></strong> generalization over single-object training (<code>D-Single</code>).
+        </p>
+      </div>
+
+      <!-- 3 Crisp Causal Callout Cards -->
+      <div class="exp5-callout-grid" role="list" aria-label="Experiment 5 key causal findings">
+        <div class="diag-card good" role="listitem">
+          <div class="val num">2.99&times;</div>
+          <div class="lbl">3D AUPRC Super-Additive Synergy</div>
+          <div class="desc"><code>0.1659 &rarr; 0.4964</code> (+<code>0.1864</code> interaction term beyond additive mesh &amp; physics main effects; +<code>0.3083</code> on 3D F1, +<code>0.2019</code> on 2D IoU).</div>
+        </div>
+        <div class="diag-card cyan-card" role="listitem">
+          <div class="val num">&minus;91.1 pp</div>
+          <div class="lbl">Penetration False-Contact Elimination</div>
+          <div class="desc"><code>FCR-Pen</code> plunges from <code>100.0%</code> (coarse OBB Groups A &amp; C) to <code>8.86%</code> across <code>7,496</code> penetrating probes; Tip Gap MAE drops <code>12.6&times;</code> (<code>7.06 &rarr; 0.56 mm</code>).</div>
+        </div>
+        <div class="diag-card violet-card" role="listitem">
+          <div class="val num">+20.6%</div>
+          <div class="lbl">Counterfactual CAD Generalization</div>
+          <div class="desc">3-shape counterfactual CAD augmentation (<code>0.4964</code>) beats single-phone <code>D-Single</code> (<code>0.4116</code>) by <code>+20.6%</code> 3D AUPRC, <code>+23.1%</code> 2D IoU, and <code>+36.7%</code> on Unseen Tool Box.</div>
+        </div>
+      </div>
+
+      <!-- Official High-Res Exp 5 Figure -->
+      <div class="bench-visuals">
+        <figure class="fig-frame" style="margin:0;">
+          <div class="fig-img-wrap dark-bg lightbox-trigger" data-title="Exp 5 · Controlled 2×2 Causal Ablation (OBB vs Watertight Mesh × Raw IK vs Stage-C Exact-SDF)" data-caption="Matched ConvNeXt-Small-FPN (40 ep, seed=42) trained on Daylight views of 3 seen shapes and evaluated zero-shot on 288 strictly unseen Soda Can & Compact Tool Box views under Golden Hour Sunset & Neon Night HDRIs. Top: 3D Contact AUPRC/F1, 2D Contact IoU, Fingertip Gap MAE, and False-Contact Rate under Penetration (FCR-Pen). Bottom: Qualitative 2D contact-region predictions showing coarse OBBs (A/C) flood the entire hand silhouette and raw-IK mesh (B) suffers severe recall collapse, while Group D (Ours) recovers crisp fingertip & palmar contact prints.">
+            <img src="assets/images/fig_exp5_obb_vs_mesh_contact.png" loading="lazy" alt="Experiment 5 controlled 2x2 causal ablation quantitative bar charts and qualitative unseen-object contact heatmap comparisons">
+            <span class="zoom-hint">Click to zoom</span>
+          </div>
+          <figcaption class="fig-caption">
+            <strong>Official Exp 5 Causal Benchmark &amp; Qualitative Heatmaps:</strong> Evaluated strictly zero-shot on <code>288</code> unseen Soda Can &amp; Compact Tool Box views under Sunset &amp; Neon Night HDRIs. Coarse OBB models (A, C) flood the whole hand (<code>100% FCR-Pen</code>); Mesh+Raw IK (B) collapses on floating raw poses; <strong>Group D (Ours)</strong> locks onto exact surface contact prints (<code>0.56 mm</code> Tip MAE, <code>0.4943</code> Sunset / <code>0.4993</code> Night AUPRC). Click to enlarge.
+          </figcaption>
+        </figure>
+      </div>
+
+      <!-- Interactive Client-Side SVG 2x2 Factorial Comparison Chart -->
+      <div class="chart-box">
+        <div class="chart-box-head">
+          <div>
+            <h4>Interactive 2&times;2 Factorial Comparison Across All 5 Experimental Groups (Hover bars for exact metrics)</h4>
+            <div class="chart-sub-hint">Strictly held-out evaluation on <code>288</code> Unseen-Object &times; Unseen-HDRI OOD views (<code>7,496</code> penetration probe vertices)</div>
+          </div>
+          <div class="chart-legend">
+            <span><i style="background:#f43f5e"></i>A: OBB+Raw</span>
+            <span><i style="background:#f59e0b"></i>B: Mesh+Raw</span>
+            <span><i style="background:#0ea5e9"></i>C: OBB+StageC</span>
+            <span><i style="background:#10b981"></i>D (Ours): Mesh+StageC</span>
+            <span><i style="background:#8b5cf6"></i>D-Single (No CF)</span>
+          </div>
+        </div>
+        <div id="chart-exp5"></div>
+      </div>
+
+      <!-- Verified 5-Group Table -->
+      <div class="table-wrap">
+        <table class="acad-table">
+          <thead>
+            <tr>
+              <th>Experimental Group (ConvNeXt-S-FPN, 40 ep)</th>
+              <th>Geometry &times; Physics</th>
+              <th>Train Views</th>
+              <th>3D AUPRC &uarr;</th>
+              <th>3D F1@0.5 &uarr;</th>
+              <th>3D Prec / Rec</th>
+              <th>2D IoU &uarr;</th>
+              <th>Tip MAE (mm) &darr;</th>
+              <th>FCR-Pen (%) &darr;</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-warn">
+              <td><strong>Group A</strong> (Baseline)</td>
+              <td>Coarse OBB &times; Raw IK</td>
+              <td>288 (3 obj)</td>
+              <td>0.1659</td>
+              <td>0.2895</td>
+              <td>0.174 / 0.864</td>
+              <td>0.1891</td>
+              <td>7.06 mm</td>
+              <td class="warn-val">100.00%</td>
+            </tr>
+            <tr>
+              <td><strong>Group B</strong> (Mesh Only)</td>
+              <td>Watertight Mesh &times; Raw IK</td>
+              <td>288 (3 obj)</td>
+              <td>0.2329</td>
+              <td class="warn-val">0.1910</td>
+              <td>0.306 / 0.139</td>
+              <td class="warn-val">0.1135</td>
+              <td class="warn-val">11.30 mm</td>
+              <td>28.88%</td>
+            </tr>
+            <tr class="row-warn">
+              <td><strong>Group C</strong> (Physics Only)</td>
+              <td>Coarse OBB &times; Stage-C SDF</td>
+              <td>288 (3 obj)</td>
+              <td>0.2430</td>
+              <td>0.2811</td>
+              <td>0.164 / 1.000</td>
+              <td>0.1971</td>
+              <td>1.54 mm</td>
+              <td class="warn-val">100.00%</td>
+            </tr>
+            <tr class="row-highlight">
+              <td><strong>Group D (Ours)</strong></td>
+              <td><strong>Watertight Mesh &times; Stage-C SDF</strong></td>
+              <td>288 (3 obj)</td>
+              <td class="best">0.4964 <span class="delta-pill up">2.99&times;</span></td>
+              <td class="best">0.4909 <span class="delta-pill up">+20.1 pp</span></td>
+              <td><strong>0.556 / 0.439</strong></td>
+              <td class="best">0.3234 <span class="delta-pill up">+13.4 pp</span></td>
+              <td class="best">0.56 mm</td>
+              <td class="best">8.86% <span class="delta-pill up">&minus;91.1 pp</span></td>
+            </tr>
+            <tr>
+              <td><strong>Control D-Single</strong> (No CF-CAD)</td>
+              <td>Watertight Mesh &times; Stage-C (1 obj)</td>
+              <td>96 (1 obj)</td>
+              <td>0.4116 <span class="delta-pill down">&minus;17.1% vs D</span></td>
+              <td>0.4513</td>
+              <td>0.482 / 0.425</td>
+              <td>0.2627</td>
+              <td class="best">0.51 mm</td>
+              <td>9.45%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 2x2 Factorial Causal Decomposition Strip -->
+      <div class="causal-decomp-strip">
+        <span><strong>2&times;2 Factorial Causal Effects (A&rarr;D):</strong></span>
+        <span>Watertight Mesh Main = <code>+0.1602</code> AUPRC / <code>&minus;81.13 pp</code> FCR-Pen</span>
+        <span>&middot;</span>
+        <span>Stage-C Physics Main = <code>+0.1703</code> AUPRC / <code>&minus;8.13 mm</code> Tip MAE</span>
+        <span>&middot;</span>
+        <span>Super-Additive Interaction (<code>D&minus;B&minus;C+A</code>) = <strong><code>+0.1864</code> AUPRC</strong> / <strong><code>+0.3083</code> F1</strong> / <strong><code>+0.2019</code> 2D IoU</strong> / <strong><code>&minus;20.02 pp</code> FCR-Pen</strong></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 7. Quickstart, Ethics FAQ & BibTeX ===================== -->
+<section class="section alt" id="quickstart">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-eyebrow">07 &middot; Reproducibility, Licensing &amp; Citation</div>
+      <h2>Dataset Quickstart, Responsible Ethics &amp; BibTeX</h2>
+      <div class="zh-sub">数据集快速上手、负责任双轨开源许可与论文引用</div>
+      <p class="section-lead">
+        Start immediately with our 100% copyright-free <code>smplx_clean</code> configuration on HuggingFace, render 1080p 8-panel multi-modal showcase videos, or reproduce all five PyTorch generalization &amp; causal contact benchmarks.
+      </p>
+    </div>
+
+    <div class="two-col-grid">
+      <!-- Left: Quickstart Snippets + BibTeX -->
+      <div>
+        <div class="code-tabs" role="tablist" aria-label="Quickstart code tabs">
+          <button class="code-tab active" type="button" data-code="hf">HuggingFace Datasets</button>
+          <button class="code-tab" type="button" data-code="video">8-Panel MP4 Renderer</button>
+          <button class="code-tab" type="button" data-code="bench">Run Benchmarks</button>
+        </div>
+
+        <div class="code-block-wrap">
+          <div class="code-block-bar">
+            <span id="codeFilename">quickstart_hf.py</span>
+            <button class="copy-btn" type="button" id="copyCodeBtn">Copy</button>
+          </div>
+          <pre class="code-pre code-pane active" id="code-hf"><code>from datasets import load_dataset
+
+# Track B: 100% copyright-free SMPL-X/MANO + 3D skeletons + SAPIEN renders
+ds_clean = load_dataset("leonida-4d/Leonida-4D", "smplx_clean")
+print(ds_clean["train"][0].keys())
+
+# Track A: Full 14-modality non-commercial academic benchmark index
+ds_full = load_dataset("leonida-4d/Leonida-4D", "multiview_full")
+sample = ds_full["test_cross_lighting"][0]
+print(sample["scene_id"], sample["lighting"], sample["camera_K"])</code></pre>
+
+          <pre class="code-pre code-pane" id="code-video"><code># Render a synchronized 1920x1080 8-Panel Multi-Modal Annotated MP4
+# including 58-joint 3D/2D skeletons, 12-part masks, depth, normals,
+# albedo, flow, 3D metric surface cloud &amp; mined intent timeline:
+python extraction/render_multimodal_video.py \
+  --seq-dir ./data/episodes/ep03_phone_grasp_selfie_duo \
+  --out-mp4 ./ep03_multimodal.mp4 \
+  --fps 10</code></pre>
+
+          <pre class="code-pre code-pane" id="code-bench"><code># Exp 1: Controlled 4-Regime Sim2Real Human Segmentation (CORE4D + OOD)
+python benchmarks/exp1_sim2real_seg.py --gta6-root ./data/leonida4d --core4d-root ./data/core4d
+
+# Exp 2: Multi-Task Dense 3D Geometry (Metric Depth + Normals + Mask)
+python benchmarks/exp2_multitask_depth_normal.py --gta6-root ./data/leonida4d
+
+# Exp 3: Synchronized Multi-View 3D Triangulation &amp; SE(3) Predictor
+python benchmarks/exp3_cs2_multiview_geom.py --gta6-root ./data/leonida4d
+
+# Exp 5: Controlled 2x2 Causal Contact Ablation (OBB vs Mesh x Raw IK vs Stage-C SDF)
+python benchmarks/exp5_contact_obb_vs_mesh.py --stage train --group D --dataset-dir ./data/counterfactual_cad --out-dir ./out/exp5</code></pre>
+        </div>
+
+        <!-- BibTeX Block -->
+        <div id="bibtex" style="margin-top: 24px;">
+          <div class="code-block-wrap">
+            <div class="code-block-bar">
+              <span>citation.bib &middot; BibTeX</span>
+              <button class="copy-btn" type="button" id="copyBibBtn">Copy BibTeX</button>
+            </div>
+            <pre class="code-pre" id="bibtexText"><code>@article{leonida4d2027,
+  title   = {Leonida-4D: Synchronized Multi-Agent Egocentric-Exocentric 4D Human-Object Interaction and Dense Geometry from Modern Ray-Traced Worlds},
+  author  = {Anonymous Authors},
+  journal = {arXiv preprint},
+  year    = {2027}
+}</code></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Ethics & Responsible Licensing FAQ -->
+      <div class="faq-list" aria-label="Ethics and Responsible Licensing FAQ">
+        <details class="faq-item" open>
+          <summary>Strict Content-Safety Policy: Are weapon or violence actions trained on or released?</summary>
+          <div class="faq-body">
+            <strong>Strictly No.</strong> Under Leonida-4D&rsquo;s mandatory content-safety protocol, all weapon-related and interpersonal-violence actions are permanently tagged <code>restricted_combat_weapon</code>, <strong>strictly excluded from all model training and fine-tuning</strong>, and <strong>never released publicly</strong> on this project page, HuggingFace, or open benchmark packages. All public releases contain exclusively safe everyday human-object interactions, social locomotion, and counterfactual everyday CAD props (smartphones, beverages, action cameras, tablets, and carryable tools).
+          </div>
+        </details>
+
+        <details class="faq-item" open>
+          <summary>How does Two-Tier Release ensure responsible open science?</summary>
+          <div class="faq-body">
+            Leonida-4D strictly separates release tiers: <strong>Track B (<code>smplx_clean</code>)</strong> contains exclusively derived 3D kinematic joint trajectories, camera calibration matrices, parametric SMPL-X/MANO motion fits, benchmark metrics, and renders produced via open-source Blender 4.5 / SAPIEN 3.0.3&mdash;containing zero third-party game imagery. <strong>Track A (<code>multiview_full</code>)</strong> provides multi-modal rendered observations strictly for non-commercial academic evaluation and reproducibility.
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>Are any proprietary binaries, executables, meshes, or textures distributed?</summary>
+          <div class="faq-body">
+            <strong>No.</strong> All released code (<code>capture/</code>, <code>extraction/</code>, <code>bridge_handrender/</code>, <code>benchmarks/</code>, <code>website/</code>) is licensed under <strong>Apache 2.0</strong> and contains zero proprietary game binaries, executables, scripts, shaders, meshes, or textures.
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>What are the commercial restrictions &amp; takedown commitments?</summary>
+          <div class="faq-body">
+            Under <code>DATA_LICENSE.md</code>, all derived dataset imagery and G-buffers are strictly for <strong>non-commercial scientific research, academic benchmarking, and educational reproducibility</strong>. Commercial resale or training proprietary commercial products on Track A imagery is prohibited. All trademarks remain the property of their respective owners, and maintainers honor prompt rights-holder review and removal requests.
+          </div>
+        </details>
+
+        <details class="faq-item">
+          <summary>How are camera conventions and 3D coordinates standardized?</summary>
+          <div class="faq-body">
+            Every synchronized frame exports OpenCV-standard intrinsics <code>K</code> and extrinsics <code>(R, t)</code>, camera-aligned surface normals (<code>R_cw @ n_world</code>), planar metric depth in meters, and 58-joint <code>world</code>, <code>cam_3d</code>, and <code>pixel_2d</code> coordinates verified to <code>0.26&ndash;1.38 px</code> median reprojection error across all benchmark sequences.
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ===================== Footer ===================== -->
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <div>
+      <strong>Leonida-4D</strong> &middot; Synchronized Multi-Agent EGO+EXO 4D HOI &amp; Dense Geometry Benchmark
+    </div>
+    <div>
+      Self-contained Academic Project Page &middot; Zero External CDN Dependencies &middot; Apache 2.0 Code
+    </div>
+  </div>
+</footer>
+
+<!-- ===================== Full-Screen Lightbox Modal ===================== -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="High-resolution figure inspector">
+  <button class="lb-btn lb-close" id="lbClose" type="button" aria-label="Close lightbox">&times;</button>
+  <button class="lb-btn lb-prev" id="lbPrev" type="button" aria-label="Previous image">&#8249;</button>
+  <button class="lb-btn lb-next" id="lbNext" type="button" aria-label="Next image">&#8250;</button>
+  <div class="lightbox-stage">
+    <img id="lbImg" src="" alt="">
+  </div>
+  <div class="lightbox-caption">
+    <strong id="lbTitle"></strong>
+    <span id="lbDesc"></span>
+  </div>
+</div>
+
+<!-- Toast Feedback -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
