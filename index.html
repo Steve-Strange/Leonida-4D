@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Leonida-4D: Synchronized Multi-Agent Egocentric-Exocentric 4D HOI &amp; Dense Geometry</title>
-  <meta name="description" content="Leonida-4D: Synchronized Multi-Agent Egocentric-Exocentric 4D Human-Object Interaction & Dense Geometry from Modern Ray-Traced Worlds. 14 pixel-locked modalities, SMPL-X/SAPIEN cross-engine bridge with 440-rollout free-dynamics gravity verification, and 5 quantitative benchmarks.">
+  <meta name="description" content="Leonida-4D v4.1: Synchronized Multi-Agent Egocentric-Exocentric 4D Human-Object Interaction & Dense Geometry. 19,768 safe frames across 609 sequences, 119 4-stage pure-native long-horizon episodes, 656 SAPIEN 3.0.3 PhysX rollouts (0.000 mm zero-penetration Exact-SDF), and 5 quantitative benchmarks.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d4ed8'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='%23fff' font-family='sans-serif' font-size='13' font-weight='800'%3EL4D%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -18,6 +18,7 @@
       <span>Leonida-4D</span>
     </a>
     <nav class="nav-links" aria-label="Primary sections">
+      <a href="#v41-audit">v4.1 PhysX</a>
       <a href="#episodes">Episodes</a>
       <a href="#explorer">Explorer</a>
       <a href="#architecture">Architecture</a>
@@ -48,7 +49,7 @@
   <div class="container hero-inner">
     <div class="venue-pill">
       <span class="venue-dot" aria-hidden="true"></span>
-      <span>Target Venue: ICCV 2027 / NeurIPS 2027 Datasets &amp; Benchmarks Track</span>
+      <span>Release v4.1.0 &middot; Target Venue: ICCV 2027 / NeurIPS 2027 Datasets &amp; Benchmarks Track</span>
     </div>
 
     <h1>
@@ -78,6 +79,14 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
         <span>HuggingFace Dataset</span>
       </a>
+      <a class="pill-btn space-btn" href="https://huggingface.co/spaces/MLGDT/Leonida-4D-Explorer" target="_blank" rel="noopener" title="Interactive HuggingFace Space Explorer for Leonida-4D">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 9h6v6H9z"/><path d="M3 9h3M18 9h3M3 15h3M18 15h3M9 3v3M15 3v3M9 18v3M15 18v3"/></svg>
+        <span>Interactive Explorer Space</span>
+      </a>
+      <a class="pill-btn" href="#v41-audit">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+        <span>v4.1 PhysX Audit</span>
+      </a>
       <a class="pill-btn" href="#episodes">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
         <span>Interactive Episodes</span>
@@ -88,32 +97,32 @@
       </a>
     </div>
 
-    <!-- 5-KPI Highlight Bar -->
+    <!-- 5-KPI Highlight Bar (v4.1) -->
     <div class="kpi-bar" role="list" aria-label="Headline benchmark metrics">
       <div class="kpi-card" role="listitem">
-        <div class="kpi-val num">14 Modalities</div>
-        <div class="kpi-label">Synchronized 1080p</div>
-        <div class="kpi-sub">Pixel-locked G-buffers, 4-level masks, 58-joint 3D, PLY, 6-DOF OBB &amp; 360&deg; HDRI</div>
+        <div class="kpi-val num">19,768 Safe Frames</div>
+        <div class="kpi-label">609 Everyday Sequences</div>
+        <div class="kpi-sub">14 synced 1080p modalities &middot; 120 10-cam v4mv domes &middot; 120 16-view v4mac macros &middot; 55 HDRIs</div>
       </div>
       <div class="kpi-card cyan" role="listitem">
-        <div class="kpi-val num">0.26&ndash;1.38 px</div>
-        <div class="kpi-label">3D-to-2D Reprojection</div>
-        <div class="kpi-sub">1.69 cm adjacent depth agreement &middot; 4.86&deg; normal consistency</div>
+        <div class="kpi-val num">119 Long-Horizon</div>
+        <div class="kpi-label">4-Stage Pure-Native Tasks</div>
+        <div class="kpi-sub">12,574 frames (119/121 QA pass, 98.3%) &middot; 110/121 strict 0.0% wall-clip</div>
       </div>
       <div class="kpi-card emerald" role="listitem">
-        <div class="kpi-val num">+17.72 pp</div>
-        <div class="kpi-label">Sim2Real OOD Gain</div>
-        <div class="kpi-sub">Beats real-only on CORE4D (CVPR 2025) &amp; cures night collapse (0.607&rarr;0.910)</div>
+        <div class="kpi-val num">656 PhysX Rollouts</div>
+        <div class="kpi-label">SAPIEN 3.0.3 @ 240 Hz</div>
+        <div class="kpi-sub">440 counterfactual gravity + 216 6-object grasp stability stress rollouts (87.5% pass)</div>
       </div>
       <div class="kpi-card violet" role="listitem">
-        <div class="kpi-val num">0.8891 IoU</div>
-        <div class="kpi-label">Zero-Shot Hand Test</div>
-        <div class="kpi-sub">SAM3 FT-1219 close-up hands &middot; 0.9413 Dice &middot; 0.0% absent FP</div>
+        <div class="kpi-val num">0.000 mm Pen.</div>
+        <div class="kpi-label">Zero-Pen Exact-SDF HOI</div>
+        <div class="kpi-sub">0.0000 cm&sup3; across all 6 CAD objects &middot; 4.88/5 active fingers &middot; &epsilon;=0.0676 &middot; 9.29 mm drift</div>
       </div>
       <div class="kpi-card amber" role="listitem">
-        <div class="kpi-val num">0.00 mm / 1.16 mm</div>
-        <div class="kpi-label">Exact-SDF 4D HOI</div>
-        <div class="kpi-sub">Zero CAD phone penetration &middot; 2.19&deg; SMPL-X &middot; 0.00023 px HDRI drift</div>
+        <div class="kpi-val num">+17.72 pp / 2.99&times;</div>
+        <div class="kpi-label">Sim2Real &amp; Causal Contact</div>
+        <div class="kpi-sub">Beats real-only on CORE4D (CVPR'25) &middot; 2.99&times; 3D AUPRC &middot; &minus;91.1 pp pen. FP</div>
       </div>
     </div>
 
@@ -123,18 +132,223 @@
       <p>
         We introduce <strong>Leonida-4D</strong>, an open-source non-invasive capture architecture, hierarchical 4D multi-agent dataset, cross-engine SMPL-X/SAPIEN re-rendering bridge, and five-pillar generalization benchmark extracted from modern ray-traced open-world environments. By intercepting the ray-reconstruction G-buffer boundary via D3D12 enhanced barriers alongside a scriptable multi-agent director, Leonida-4D produces pixel-locked <code>1920&times;1080</code> synchronized Egocentric (EGO) and calibrated Exocentric (EXO) observations with <strong>14 dense modalities</strong>&mdash;including reverse-Z metric depth, world/camera surface normals, intrinsic albedo, optical flow, skin subsurface scattering, 58-joint full-body + 30-finger 3D skeletons, colored 3D surface meshes (<code>.ply</code>), 4-level hierarchical masks (instance, zero-extra-pass 12-class anatomical body parts, bilateral L/R hands, and 6-DOF held everyday objects), mined atomic intent/control timelines, and linear float32 360&deg; HDRIs. To enable copyright-clean public distribution with physically valid hand-object contact, our differentiable <strong>Blender 4.5 + SAPIEN 3.0.3</strong> bridge retargets full 58-joint motion into parametric SMPL-X/MANO bodies illuminated by captured linear HDRIs (<code>2.19&deg;</code> arm error, <code>0.00023 px</code> drift), reconstructs <code>233.1&times;</code> tighter normal-guided canonical object surfaces (<code>0.9990</code> coherence), and applies Stage-C exact-SDF contact optimization across <strong>5 counterfactual open-CAD geometries</strong>&mdash;eliminating smartphone penetration to <code>0.000 mm</code> and proving physical grasp stability across <strong>440 SAPIEN PhysX free-dynamics gravity rollouts</strong> (<code>&minus;9.81 m/s&sup2;</code>, <code>240 Hz</code>: drop rate <code>81.4% &rarr; 9.1%</code> [<code>8.9&times;</code>], median CoM@1s <code>2426.9 &rarr; 4.91 mm</code> [<code>494&times;</code>], <code>0.0%</code> drop on Thick Action-Cam &amp; unseen Soda Can). Across five controlled benchmarks, we show that Leonida-4D improves real-world <em>CORE4D</em> (CVPR 2025) segmentation while curing severe outdoor OOD collapse (<code>+17.72 pp</code>), quantifies EGO scale shift and multi-task geometry synergy, achieves <code>6.36 mm</code> / <code>100%</code> occlusion recovery under synchronized 8+EGO rigs, diagnoses subtle asymmetries in a production SAM3 hand segmenter, and proves in a controlled <code>2&times;2</code> causal ablation that combining watertight meshes with Stage-C physics yields <strong><code>2.99&times;</code> 3D contact AUPRC</strong> and <strong><code>&minus;91.1 pp</code></strong> penetration false-contact elimination on unseen objects and lighting. All public datasets and trained models strictly enforce our everyday-HOI safety policy: any restricted violent/weapon actions are tagged <code>restricted_combat_weapon</code>, excluded from training, and withheld from public release.
       </p>
+      <p style="margin-top: 10px;">
+        <strong>Release v4.1 Scale &amp; 216-Rollout PhysX Grasp Stability Audit:</strong> Leonida-4D v4.1 expands the safe everyday corpus to <strong><code>19,768</code> frames across <code>609</code> sequences</strong>&mdash;anchored by <code>119/121</code> QA-passed 104-frame 4-stage pure-native long-horizon tasks (<code>12,574</code> frames, <code>98.3%</code> pass, <code>110/121</code> strict <code>0.0%</code> wall-clip), <code>120</code> 10-camera <code>v4mv</code> domes, <code>120</code> 16-view <code>&lt;0.28 mm/px</code> <code>v4mac</code> macro scans, and <code>55</code> 360&deg; float32 linear HDRIs. Across an additional <strong><code>216</code> SAPIEN 3.0.3 PhysX 240 Hz stability rollouts</strong> (<code>6</code> watertight everyday CAD objects &times; <code>3</code> conditions &times; <code>3</code> stress tests &times; <code>4</code> <code>(m, &mu;)</code> regimes; <strong><code>656</code> total PhysX rollouts</strong>), <code>Native+Stage-C</code> achieves <strong><code>0.000 mm</code> / <code>0.0000 cm&sup3;</code> zero penetration across all 6 objects</strong>, <code>4.88/5</code> active contact fingers, Ferrari-Canny <code>&epsilon;=0.0676</code>, <strong><code>87.5%</code> pass rate</strong> (<code>0.0%</code> drop on Spray Bottle, Coffee Cup, Smartphone &amp; RFID Scanner), and <code>9.29 mm</code> median CoM drift vs <code>100.0%</code> drop / <code>7,102.9 mm</code> drift for <code>Static-Pen FAIL</code>.
+      </p>
       <div class="zh-sub" style="margin-top: 10px;">
-        Leonida-4D 提出非侵入式 D3D12/NGX 光追 G-Buffer 拦截与多智能体导演编排架构，同步输出 1920&times;1080 像素级对齐的 14 维第一/第三视角（EGO+EXO）4D 日常人-物交互数据；进一步提供面向 Blender 4.5 + SAPIEN 3.0.3 的无版权争议 SMPL-X/MANO、360&deg; 线性 HDRI 与 Stage-C Exact-SDF 接触物理桥接（<code>233.1&times;</code> 紧凑规范物体包围盒、单手机 <code>0.000 mm</code> 穿模，5 类开源反事实 CAD 物体 440 次 PhysX 自由重力仿真掉落率 <code>81.4%&rarr;9.1%</code> [<code>8.9&times;</code>]、1s 中位质心漂移 <code>2426.9&rarr;4.91 mm</code> [<code>494&times;</code>]）以及涵盖 CORE4D (CVPR 2025) 与 2&times;2 接触因果消融（未见物体/光照 3D AUPRC <code>2.99&times;</code>、穿模假接触 <code>&minus;91.1 pp</code>）的五项系统性基准评测。所有公开发布与训练严格遵循内容安全策略，涉暴力/武器类动作标记为 <code>restricted_combat_weapon</code>，严禁用于训练且不予公开发布。
+        Leonida-4D v4.1 将安全日常交互语料扩展至 <strong>609 序列 / 19,768 帧</strong>（含 119/121 QA 通过的 104 帧四阶段纯原生长程任务 [12,574 帧、98.3% 通过率、110/121 严格 0.0% 穿墙]、120 组 10 视角 <code>v4mv</code> 穹顶、120 组 16 视角 <code>&lt;0.28 mm/px</code> <code>v4mac</code> 微距扫描及 55 组 360&deg; 浮点线性 HDRI），并在 <strong>SAPIEN 3.0.3 PhysX 240Hz</strong> 中完成累计 <strong>656 次物理动力学仿真</strong>（440 次反事实重力 + 216 次 6 类日常水密 CAD 物体抓取稳定性压测：全 6 类物体实现 <code>0.000 mm</code> / <code>0.0000 cm&sup3;</code> 严格零穿模、<code>4.88/5</code> 接触手指、<code>&epsilon;=0.0676</code>、<code>87.5%</code> 通过率、4/6 物体 <code>0.0%</code> 掉落、<code>9.29 mm</code> 中位漂移）。所有公开发布与训练严格遵循内容安全策略，涉暴力/武器类动作标记为 <code>restricted_combat_weapon</code>，严禁用于训练且不予公开发布。
       </div>
     </div>
   </div>
 </section>
 
-<!-- ===================== 2. Interactive 8-Panel Episode Player ===================== -->
-<section class="section alt" id="episodes">
+<!-- ===================== 1B. v4.1 Pure-Native Long-Horizon & 216-Rollout SAPIEN PhysX Verification ===================== -->
+<section class="section alt" id="v41-audit">
   <div class="container">
     <div class="section-header">
-      <div class="section-eyebrow">01 &middot; Interactive 1080p Safe Everyday Multi-Modal Episodes</div>
+      <div class="section-eyebrow">01 &middot; Release v4.1 Highlight &middot; 100% Open-Source SAPIEN 3.0.3 PhysX Verification</div>
+      <h2>v4.1 Pure-Native Long-Horizon &amp; 216-Rollout SAPIEN PhysX Zero-Penetration Audit</h2>
+      <div class="zh-sub">v4.1 纯原生四阶段长程任务规模与 216 次 SAPIEN 3.0.3 PhysX 240Hz 零穿模抓取稳定性物理验证</div>
+      <p class="section-lead">
+        Leonida-4D v4.1 scales safe everyday 4D HOI capture to <strong><code>19,768</code> frames across <code>609</code> sequences</strong> and introduces a rigorous <strong>216-rollout SAPIEN 3.0.3 PhysX 240 Hz Grasp Stability &amp; Zero-Penetration Audit</strong> spanning <strong>6 watertight everyday CAD objects</strong> (<code>Cordless Drill</code>, <code>Claw Hammer</code>, <code>Spray Bottle</code>, <code>Coffee Cup / Mug</code>, <code>Smartphone</code>, <code>RFID Barcode Scanner</code>) &times; <code>3</code> grasp conditions &times; <code>3</code> dynamic stress tests (Gravity Hold <code>&minus;9.81 m/s&sup2;</code>, Lateral Shake <code>0.6 N&middot;s</code>, <code>90&deg;</code> Wrist Tilt) &times; <code>4</code> <code>(m, &mu;)</code> regimes (<code>m &isin; {0.18, 0.36} kg</code>, <code>&mu; &isin; {0.6, 0.9}</code>, <code>1.2 s</code> per rollout). All renders and videos below are <strong>100% open-source SAPIEN 3.0.3 Vulkan RT / SMPL-X / MANO</strong> with zero game pixels and zero weapons.
+      </p>
+    </div>
+
+    <div class="safety-policy-strip" role="note" aria-label="Open-source SAPIEN verification compliance">
+      <span class="safety-tag">100% OPEN-SOURCE SAPIEN 3.0.3</span>
+      <span>Every frame, 3D SDF heatmap, and PhysX rollout below is rendered exclusively in open-source SAPIEN 3.0.3 Vulkan RT + SMPL-X/MANO with watertight parametric everyday CAD objects (<strong>zero game pixels, zero weapons</strong>).</span>
+    </div>
+
+    <!-- v4.1 Corpus Scale Strip -->
+    <div class="v41-corpus-grid" role="list" aria-label="v4.1 Corpus composition">
+      <div class="v41-corpus-card" role="listitem">
+        <div class="corpus-val">19,768 frames</div>
+        <div class="corpus-lbl">609 Safe Everyday Sequences</div>
+        <div class="corpus-sub">Zero weapons/combat; 100% everyday HOI across 10 multi-stage workflow templates &amp; 7 lighting regimes.</div>
+      </div>
+      <div class="v41-corpus-card emerald" role="listitem">
+        <div class="corpus-val">119 / 121 (98.3%)</div>
+        <div class="corpus-lbl">4-Stage Pure-Native Long-Horizon</div>
+        <div class="corpus-sub"><code>12,574</code> frames of 104f continuous tasks; <code>110/121</code> pass strict <code>0.0%</code> 360&deg; anti-clipping QA.</div>
+      </div>
+      <div class="v41-corpus-card cyan" role="listitem">
+        <div class="corpus-val">120 Domes + 120 Macros</div>
+        <div class="corpus-lbl">v4mv (10-Cam) &amp; v4mac (16-View)</div>
+        <div class="corpus-sub">Synchronized 10-camera 3D domes paired with 16-view <code>&lt;0.28 mm/px</code> hand-object macro scans.</div>
+      </div>
+      <div class="v41-corpus-card violet" role="listitem">
+        <div class="corpus-val">55 Linear HDRIs</div>
+        <div class="corpus-lbl">360&deg; Float32 Environment Domes</div>
+        <div class="corpus-sub">Seamless cubemap-stitched <code>.hdr</code> lighting environments ready for SAPIEN Vulkan RT &amp; Blender AgX.</div>
+      </div>
+    </div>
+
+    <!-- 216-Rollout PhysX Headline KPI Strip -->
+    <div class="diag-grid contact-kpi-grid" role="list" aria-label="216-rollout SAPIEN PhysX grasp stability metrics">
+      <div class="diag-card good" role="listitem">
+        <div class="val num">0.000 mm / 0.0000 cm&sup3;</div>
+        <div class="lbl">Zero Penetration (6/6 Objects)</div>
+        <div class="desc"><code>Native+Stage-C</code> eliminates all interpenetration vs <code>Static-Pen FAIL</code> (<code>12.976 mm</code> / <code>6.7426 cm&sup3;</code>).</div>
+      </div>
+      <div class="diag-card good" role="listitem">
+        <div class="val num">87.5% Pass (12.5% Drop)</div>
+        <div class="lbl">vs 0.0% Pass (100% Drop) FAIL</div>
+        <div class="desc"><strong>4/6 objects achieve 0.0% drop</strong> across all 12 rollouts: Spray Bottle, Coffee Cup, Smartphone &amp; RFID Scanner.</div>
+      </div>
+      <div class="diag-card cyan-card" role="listitem">
+        <div class="val num">4.88 / 5 Fingers</div>
+        <div class="lbl">Active Contact &middot; &epsilon; = 0.0676</div>
+        <div class="desc">Up from <code>0.02/5</code> (<code>Static-Pen</code>) &amp; <code>0.22/5</code> (<code>Native-Raw</code>); mean fingertip gap tightens to <code>2.31 mm</code>.</div>
+      </div>
+      <div class="diag-card violet-card" role="listitem">
+        <div class="val num">7,102.9 &rarr; 9.29 mm</div>
+        <div class="lbl">Median CoM Drift @ 1.2 s</div>
+        <div class="desc"><strong>764&times; drift collapse</strong> under Gravity Hold (<code>7.99 mm</code>), Lateral Shake (<code>8.97 mm</code>) &amp; 90&deg; Tilt (<code>12.06 mm</code>).</div>
+      </div>
+    </div>
+
+    <!-- 100% Open-Source SAPIEN PhysX Side-by-Side Comparison Video -->
+    <div class="v41-video-shell">
+      <div class="player-toolbar">
+        <div class="player-title-wrap">
+          <h3>SAPIEN 3.0.3 PhysX 240 Hz Side-by-Side Grasp Stability &amp; Zero-Penetration Comparison (216 Rollouts)</h3>
+          <div class="player-sub">Left: <code>Static-Pen FAIL</code> (interpenetration pop-out &amp; free-fall, 100% drop) &nbsp;&middot;&nbsp; Right: <code>Native+Stage-C PASS</code> (0.000 mm exact-SDF zero-penetration stable hold)</div>
+        </div>
+        <div class="badge-row">
+          <span class="mod-badge ego">SAPIEN 3.0.3 PHYSX 240 Hz</span>
+          <span class="mod-badge metric">6 OBJECTS &middot; 216 ROLLOUTS &middot; 5.76 MB</span>
+        </div>
+      </div>
+      <div class="video-stage">
+        <video controls playsinline muted loop preload="metadata" src="assets/videos/sapien_physx_grasp_stability_216rollouts.mp4"></video>
+      </div>
+      <div class="v41-video-caption">
+        <strong>Verified Open-Source Physics Comparison:</strong> All 6 watertight everyday CAD objects (Cordless Drill, Claw Hammer, Spray Bottle, Coffee Cup/Mug, Smartphone, RFID Barcode Scanner) simulated under unconstrained SAPIEN 3.0.3 PhysX 240 Hz dynamics (<code>&minus;9.81 m/s&sup2;</code>, <code>0.60 N&middot;s</code> lateral shake, and <code>90&deg;</code> wrist tilt over <code>1.2 s</code>). Every <code>Static-Pen FAIL</code> grasp ejects and drops (<code>100.0%</code> drop), whereas <code>Native+Stage-C PASS</code> holds with strictly <code>0.000 mm</code> penetration and <code>87.5%</code> overall pass rate.
+      </div>
+    </div>
+
+    <!-- Clickable High-Res 216-Rollout Audit Poster Figure -->
+    <figure class="fig-frame contact-hero-fig">
+      <div class="fig-img-wrap dark-bg lightbox-trigger" data-title="Leonida-4D v4.1 SAPIEN 3.0.3 PhysX 216-Rollout Grasp Stability & Zero-Penetration Audit" data-caption="6 watertight everyday CAD objects (Cordless Drill, Claw Hammer, Spray Bottle, Coffee Cup/Mug, Smartphone, RFID Barcode Scanner; zero weapons) x 3 conditions (Static-Pen FAIL, Native-Raw, Native+Stage-C PASS) x 3 stress tests (Gravity Hold, Lateral Shake, 90° Wrist Tilt) x 4 (m, mu) regimes = 216 PhysX 240Hz rollouts. Top row: Static-Pen FAIL ejections (12.976 mm mean max pen, 100% drop). Middle row: Native+Stage-C PASS (0.000 mm / 0.0000 cm³ across all 6 objects, 4.88/5 active fingers, 87.5% pass, 0.0% drop on Spray Bottle/Coffee Cup/Smartphone/RFID Scanner). Bottom row: quantitative bar charts, CoM drift curves, and Ferrari-Canny force-closure margin ε.">
+        <img src="assets/images/fig_v4_sapien_grasp_stability_audit.png" loading="lazy" alt="Leonida-4D v4.1 SAPIEN 3.0.3 PhysX 216-rollout grasp stability and zero-penetration audit across 6 everyday CAD objects">
+        <span class="zoom-hint">Click to zoom</span>
+      </div>
+      <figcaption class="fig-caption">
+        <div class="badge-row" style="margin-bottom:6px;">
+          <span class="mod-badge ego">216 PHYSX 240 Hz ROLLOUTS</span>
+          <span class="mod-badge mask">6 WATERTIGHT CAD OBJECTS</span>
+          <span class="mod-badge metric">0.000 mm pen. &middot; 87.5% pass &middot; 4.88/5 fingers</span>
+        </div>
+        <strong>v4.1 Grasp Stability &amp; Zero-Penetration Audit Poster:</strong> Direct qualitative (<code>t = 1.20 s</code> + 3D SDF contact insets) and quantitative comparison of <code>Static-Pen FAIL</code>, <code>Native-Raw</code>, and <code>Native+Stage-C PASS</code> across all 6 everyday CAD objects and all 3 stress tests. Click to inspect full resolution.
+      </figcaption>
+    </figure>
+
+    <!-- Verified 6-Object Quantitative Comparison Table -->
+    <div class="table-wrap">
+      <table class="acad-table">
+        <thead>
+          <tr>
+            <th>Everyday Watertight CAD Object<br><span class="th-sub">Dimensions &middot; Convex Hulls</span></th>
+            <th>Max Pen. (mm) &darr;<br><span class="th-sub">FAIL &rarr; Raw &rarr; Stage-C</span></th>
+            <th>Pen. Vol. (cm&sup3;) &darr;<br><span class="th-sub">FAIL &rarr; Stage-C</span></th>
+            <th>Tip Gap (mm) &darr;<br><span class="th-sub">Stage-C</span></th>
+            <th>Active Fingers &uarr;<br><span class="th-sub">Stage-C (/5)</span></th>
+            <th>Ferrari-Canny <span class="no-upper">&epsilon;</span> &uarr;<br><span class="th-sub">FAIL &rarr; Stage-C</span></th>
+            <th>Drop Rate (%) &darr;<br><span class="th-sub">FAIL &rarr; Raw &rarr; Stage-C</span></th>
+            <th>Med CoM Drift (mm) &darr;<br><span class="th-sub">FAIL &rarr; Stage-C @ 1.2s</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Cordless Drill</strong><br><span class="tbl-sub">7.2&times;27.2&times;27.6 cm &middot; 4 cvx</span></td>
+            <td>10.363 &rarr; 8.807 &rarr; <strong class="best">0.000</strong></td>
+            <td>10.0052 &rarr; <strong class="best">0.0000</strong></td>
+            <td><strong>2.16</strong></td>
+            <td><strong>4.80</strong></td>
+            <td>0.0000 &rarr; <strong>0.0505</strong></td>
+            <td>100.0% &rarr; 0.0% &rarr; <strong>16.7%</strong></td>
+            <td>7,408.6 &rarr; <strong>11.65</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Claw Hammer</strong><br><span class="tbl-sub">13.0&times;5.0&times;33.4 cm &middot; 6 cvx</span></td>
+            <td>9.457 &rarr; 18.392 &rarr; <strong class="best">0.000</strong></td>
+            <td>0.8356 &rarr; <strong class="best">0.0000</strong></td>
+            <td><strong>3.26</strong></td>
+            <td><strong class="best">5.00</strong></td>
+            <td>0.0000 &rarr; <strong>0.0451</strong></td>
+            <td>100.0% &rarr; 0.0% &rarr; 58.3%</td>
+            <td>7,002.9 &rarr; <strong>52.99</strong></td>
+          </tr>
+          <tr class="row-highlight">
+            <td><strong>Spray Bottle</strong><br><span class="tbl-sub">11.2&times;8.8&times;31.2 cm &middot; 4 cvx</span></td>
+            <td>17.248 &rarr; 12.962 &rarr; <strong class="best">0.000</strong></td>
+            <td>8.4483 &rarr; <strong class="best">0.0000</strong></td>
+            <td><strong class="best">1.39</strong></td>
+            <td><strong class="best">5.00</strong></td>
+            <td>0.0000 &rarr; <strong>0.0161</strong></td>
+            <td>100.0% &rarr; 16.7% &rarr; <strong class="best">0.0%</strong></td>
+            <td>7,206.5 &rarr; <strong>28.38</strong></td>
+          </tr>
+          <tr class="row-highlight">
+            <td><strong>Coffee Cup / Mug</strong><br><span class="tbl-sub">10.8&times;7.8&times;12.3 cm &middot; 4 cvx</span></td>
+            <td>18.665 &rarr; 7.681 &rarr; <strong class="best">0.000</strong></td>
+            <td>13.7028 &rarr; <strong class="best">0.0000</strong></td>
+            <td><strong>2.26</strong></td>
+            <td><strong class="best">5.00</strong></td>
+            <td>0.0000 &rarr; <strong class="best">0.2007</strong></td>
+            <td>100.0% &rarr; 0.0% &rarr; <strong class="best">0.0%</strong></td>
+            <td>7,202.9 &rarr; <strong class="best">6.94</strong></td>
+          </tr>
+          <tr class="row-highlight">
+            <td><strong>Smartphone</strong><br><span class="tbl-sub">7.9&times;1.2&times;16.5 cm &middot; 1 cvx</span></td>
+            <td>5.750 &rarr; 5.377 &rarr; <strong class="best">0.000</strong></td>
+            <td>2.4827 &rarr; <strong class="best">0.0000</strong></td>
+            <td><strong>2.23</strong></td>
+            <td><strong>4.90</strong></td>
+            <td>0.0000 &rarr; <strong>0.0392</strong></td>
+            <td>100.0% &rarr; 100.0% &rarr; <strong class="best">0.0%</strong></td>
+            <td>68.2 &rarr; <strong class="best">3.42</strong></td>
+          </tr>
+          <tr class="row-highlight">
+            <td><strong>RFID Barcode Scanner</strong><br><span class="tbl-sub">11.9&times;9.0&times;22.1 cm &middot; 3 cvx</span></td>
+            <td>16.371 &rarr; 16.707 &rarr; <strong class="best">0.000</strong></td>
+            <td>4.9812 &rarr; <strong class="best">0.0000</strong></td>
+            <td><strong>2.56</strong></td>
+            <td><strong>4.60</strong></td>
+            <td>0.0000 &rarr; <strong>0.0539</strong></td>
+            <td>100.0% &rarr; 0.0% &rarr; <strong class="best">0.0%</strong></td>
+            <td>6,992.5 &rarr; <strong class="best">4.01</strong></td>
+          </tr>
+          <tr class="row-highlight">
+            <td><strong>6-Object Aggregate (216 Rollouts)</strong><br><span class="tbl-sub">m&isin;{0.18,0.36} kg &middot; &mu;&isin;{0.6,0.9} &middot; 3 stresses</span></td>
+            <td>12.976 &rarr; 11.654 &rarr; <strong class="best">0.000</strong></td>
+            <td>6.7426 &rarr; <strong class="best">0.0000</strong></td>
+            <td><strong class="best">2.31</strong></td>
+            <td><strong class="best">4.88</strong></td>
+            <td>0.0000 &rarr; <strong class="best">0.0676</strong></td>
+            <td>100.0% &rarr; 19.4% &rarr; <strong class="best">12.5%</strong> <span class="delta-pill up">87.5% pass</span></td>
+            <td>7,102.9 &rarr; <strong class="best">9.29</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="physics-footnote">
+      <span><strong>Per-Stress-Test Pass Rate (<code>Native+Stage-C</code> vs <code>Static-Pen FAIL</code>):</strong></span>
+      <span>Gravity Hold (<code>&minus;9.81 m/s&sup2;</code>): <strong><code>91.7%</code> pass</strong> (<code>8.3%</code> drop, <code>7.99 mm</code> drift) vs <code>0.0%</code></span>
+      <span>&middot;</span>
+      <span>Lateral Shake (<code>0.6 N&middot;s</code>): <strong><code>87.5%</code> pass</strong> (<code>12.5%</code> drop, <code>8.97 mm</code> drift) vs <code>0.0%</code></span>
+      <span>&middot;</span>
+      <span>90&deg; Wrist Tilt: <strong><code>83.3%</code> pass</strong> (<code>16.7%</code> drop, <code>12.06 mm</code> drift) vs <code>0.0%</code></span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 2. Interactive 8-Panel Episode Player ===================== -->
+<section class="section" id="episodes">
+  <div class="container">
+    <div class="section-header">
+      <div class="section-eyebrow">02 &middot; Interactive 1080p Safe Everyday Multi-Modal Episodes</div>
       <h2>Synchronized 8-Panel 4D HOI &amp; Intent Timeline Player</h2>
       <div class="zh-sub">1080p 8 面板同步多模态日常人-物交互与原子意图时间轴播放器</div>
       <p class="section-lead">
@@ -250,10 +464,10 @@
 </section>
 
 <!-- ===================== 3. Modality & Scene Explorer ===================== -->
-<section class="section" id="explorer">
+<section class="section alt" id="explorer">
   <div class="container">
     <div class="section-header">
-      <div class="section-eyebrow">02 &middot; Synchronized Multi-View &amp; Cross-Lighting Atlas</div>
+      <div class="section-eyebrow">03 &middot; Synchronized Multi-View &amp; Cross-Lighting Atlas</div>
       <h2>Interactive Modality &amp; Scene Explorer</h2>
       <div class="zh-sub">多模态场景、12 类解剖部位解析、双手掩码与 360&deg; 线性 HDRI 交互式浏览器</div>
       <p class="section-lead">
@@ -481,10 +695,10 @@
 </section>
 
 <!-- ===================== 4. System Architecture Diagram (Custom Inline SVG) ===================== -->
-<section class="section alt" id="architecture">
+<section class="section" id="architecture">
   <div class="container">
     <div class="section-header">
-      <div class="section-eyebrow">03 &middot; End-to-End Capture &amp; Bridge Architecture</div>
+      <div class="section-eyebrow">04 &middot; End-to-End Capture &amp; Bridge Architecture</div>
       <h2>Non-Invasive G-Buffer Interception &amp; Dual-Track Pipeline</h2>
       <div class="zh-sub">非侵入式 D3D12/NGX 渲染管线拦截、14 模态提取与双轨下游评测架构</div>
       <p class="section-lead">
@@ -643,10 +857,10 @@
 </section>
 
 <!-- ===================== 5. Cross-Engine Bridge Section ===================== -->
-<section class="section" id="bridge">
+<section class="section alt" id="bridge">
   <div class="container">
     <div class="section-header">
-      <div class="section-eyebrow">04 &middot; Copyright-Clean Cross-Engine Re-Rendering Bridge</div>
+      <div class="section-eyebrow">05 &middot; Copyright-Clean Cross-Engine Re-Rendering Bridge</div>
       <h2>Blender 4.5 + SAPIEN 3.0.3 + SMPL-X / MANO Bridge</h2>
       <div class="zh-sub">Blender 4.5 + SAPIEN 3.0.3 + SMPL-X/MANO 跨引擎无损光照迁移与动作重定向桥接</div>
       <p class="section-lead">
@@ -750,10 +964,10 @@
 </section>
 
 <!-- ===================== 5B. Fine-Grained Contact Physics & Zero-Penetration 4D HOI ===================== -->
-<section class="section alt" id="contact-physics">
+<section class="section" id="contact-physics">
   <div class="container">
     <div class="section-header">
-      <div class="section-eyebrow">05 &middot; Fine-Grained Contact Physics &amp; Zero-Penetration 4D HOI</div>
+      <div class="section-eyebrow">06 &middot; Fine-Grained Contact Physics &amp; Zero-Penetration 4D HOI</div>
       <h2>Millimeter-Precision Contact Modeling &amp; Exact-SDF SAPIEN / MANO Optimization</h2>
       <div class="zh-sub">毫米级日常 4D 人-物接触物理建模、233.1&times; 紧凑规范表面融合与 Exact-SDF 零穿模 SAPIEN/MANO 优化</div>
       <p class="section-lead">
@@ -1054,10 +1268,10 @@
 </section>
 
 <!-- ===================== 6. Five Quantitative Benchmarks ===================== -->
-<section class="section" id="benchmarks">
+<section class="section alt" id="benchmarks">
   <div class="container">
     <div class="section-header">
-      <div class="section-eyebrow">06 &middot; Five-Pillar Empirical Validation</div>
+      <div class="section-eyebrow">07 &middot; Five-Pillar Empirical Validation</div>
       <h2>Five Quantitative Generalization &amp; Causal Benchmarks</h2>
       <div class="zh-sub">五项定量泛化与因果消融基准评测（Sim2Real 人体分割、多任务 3D 几何、同步多视角 SE(3)、生产级 SAM3 手部压测、2&times;2 OBB vs Mesh 接触因果消融）</div>
       <p class="section-lead">
@@ -1704,14 +1918,14 @@
 </section>
 
 <!-- ===================== 7. Quickstart, Ethics FAQ & BibTeX ===================== -->
-<section class="section alt" id="quickstart">
+<section class="section" id="quickstart">
   <div class="container">
     <div class="section-header">
-      <div class="section-eyebrow">07 &middot; Reproducibility, Licensing &amp; Citation</div>
+      <div class="section-eyebrow">08 &middot; Reproducibility, Licensing &amp; Citation</div>
       <h2>Dataset Quickstart, Responsible Ethics &amp; BibTeX</h2>
       <div class="zh-sub">数据集快速上手、负责任双轨开源许可与论文引用</div>
       <p class="section-lead">
-        Start immediately with our 100% copyright-free <code>smplx_clean</code> configuration on HuggingFace, render 1080p 8-panel multi-modal showcase videos, or reproduce all five PyTorch generalization &amp; causal contact benchmarks.
+        Start immediately with our 100% copyright-free v3.0 Parquet configurations on HuggingFace (<code>MLGDT/Leonida-4D-SMPLX</code>), explore live in our <a href="https://huggingface.co/spaces/MLGDT/Leonida-4D-Explorer" target="_blank" rel="noopener">Interactive Explorer Space</a>, render 1080p 8-panel multi-modal showcase videos, or reproduce all five PyTorch generalization &amp; causal contact benchmarks.
       </p>
     </div>
 
@@ -1731,14 +1945,20 @@
           </div>
           <pre class="code-pre code-pane active" id="code-hf"><code>from datasets import load_dataset
 
-# Track B: 100% copyright-free SMPL-X/MANO + 3D skeletons + SAPIEN renders
-ds_clean = load_dataset("leonida-4d/Leonida-4D", "smplx_clean")
-print(ds_clean["train"][0].keys())
+# Track B v3.0 Parquet (100% copyright-free, zero game pixels, safe everyday HOI):
+# 1. 119 QA-passed 4-stage pure-native long-horizon episodes (58-joint 3D + 6-DoF OBBs)
+ds_lh = load_dataset("MLGDT/Leonida-4D-SMPLX", "long_horizon_4d_kinematics", split="train")
 
-# Track A: Full 14-modality non-commercial academic benchmark index
-ds_full = load_dataset("leonida-4d/Leonida-4D", "multiview_full")
-sample = ds_full["test_cross_lighting"][0]
-print(sample["scene_id"], sample["lighting"], sample["camera_K"])</code></pre>
+# 2. 656 SAPIEN 3.0.3 PhysX 240Hz rollouts (216 v4 + 440 gravity) with inline Vulkan RT renders
+ds_physx = load_dataset("MLGDT/Leonida-4D-SMPLX", "sapien_physx_grasp_benchmark", split="train")
+
+# 3. Additional v3.0 Parquet configs: multiview domes, 16-view &lt;0.28 mm/px macros, Exp 1-5 tables
+ds_mv = load_dataset("MLGDT/Leonida-4D-SMPLX", "multiview_dome_geometry", split="train")
+ds_mac = load_dataset("MLGDT/Leonida-4D-SMPLX", "macro_hand_object_3d", split="train")
+ds_bench = load_dataset("MLGDT/Leonida-4D-SMPLX", "benchmarks_eval_splits", split="train")
+ds_legacy = load_dataset("MLGDT/Leonida-4D-SMPLX", "smplx_clean", split="train")
+
+print(ds_lh[0]["episode_id"], ds_physx[0]["rollout_id"], ds_physx[0]["max_pen_mm"])</code></pre>
 
           <pre class="code-pre code-pane" id="code-video"><code># Render a synchronized 1920x1080 8-Panel Multi-Modal Annotated MP4
 # including 58-joint 3D/2D skeletons, 12-part masks, depth, normals,
