@@ -80,7 +80,21 @@ local function set_hud_hidden(on)
 end
 
 vh.on_frame(function()
-  -- Script cameras + NGX Output buffer are already HUD-less
+  -- Script cameras + NGX Output buffer are already HUD-less.
+  -- In Route C Shadow Capture Mode, render tiny non-intrusive status badge (never appears in NGX G-buffers!).
+  if shadow_mode_active then
+    local now = vh.ticks()
+    local auto_txt = shadow_auto_f8 and "AUTO:ON" or "AUTO:OFF"
+    local badge = string.format("L4D Shadow | F6:60f  F7:10-Cam  F8:%s", auto_txt)
+    if shadow_busy then
+      badge = "REC " .. shadow_status_line
+    elseif shadow_status_until > now and #shadow_status_line > 0 then
+      badge = shadow_status_line
+    end
+    local col = shadow_busy and 0xFF4040FF or (shadow_auto_f8 and 0x40FF80FF or 0xD8E8FFFF)
+    pcall(vh.draw.rect, 0.012, 0.014, 0.255, 0.030, 0x10141CB8)
+    pcall(vh.draw.text, badge, 0.018, 0.019, 0.018, col)
+  end
 end)
 
 -- Sync IPC with ResearchGBuffer.dll
@@ -186,6 +200,8 @@ local function extract_ped_info(ped, role, cam_pos)
       end
     end
   end
+
+  if valid_count == 0 then return nil end
 
   local bbox2d = nil
   if any_on_screen then
@@ -402,6 +418,19 @@ local function extract_actor_state(ped, role)
 end
 
 local hide_protag = false
+local spawned_peds = {}
+local spawned_objects = {}
+local spawned_vehicles = {}
+local vehicle_map = {}
+
+-- Shadow Capture Mode state (Route C: F6 burst / F7 10-cam sync / F8 auto-20s)
+local shadow_mode_active = false
+local shadow_req_f6 = false
+local shadow_req_f7 = false
+local shadow_auto_f8 = false
+local shadow_busy = false
+local shadow_status_line = ""
+local shadow_status_until = 0
 
 local function build_frame_meta(seq_name, action_label, cam_cfg, actor_list)
   local cam_pos = safe_native("CAM::GET_FINAL_RENDERED_CAM_COORD") or cam_cfg.pos
@@ -464,6 +493,17 @@ local function build_frame_meta(seq_name, action_label, cam_cfg, actor_list)
       oid = oid + 1
       local oi = extract_object_info(so, oid, 0, actors)
       if oi then objects[#objects + 1] = oi end
+    end
+  end
+  for _, sv in ipairs(spawned_vehicles or {}) do
+    if not seen_obj[tostring(sv)] then
+      seen_obj[tostring(sv)] = true
+      oid = oid + 1
+      local oi = extract_object_info(sv, oid, 0, actors)
+      if oi then
+        oi.entity_kind = "vehicle"
+        objects[#objects + 1] = oi
+      end
     end
   end
   local near_objs = vh.nearby("object", center, 3.5) or {}
@@ -841,8 +881,6 @@ local function capture_dynamic_sequence(seq_name, action_label, center_fn, base_
   log(string.format("Captured dynamic %s (%d frames)", seq_name, num_frames))
 end
 
-local spawned_peds = {}
-local spawned_objects = {}
 local function cleanup_spawned()
   for _, p in ipairs(spawned_peds) do
     pcall(vh.bone_rotation_clear, p)
@@ -854,6 +892,11 @@ local function cleanup_spawned()
     pcall(vh.delete_entity, o)
   end
   spawned_objects = {}
+  for _, v in ipairs(spawned_vehicles) do
+    pcall(vh.delete_entity, v)
+  end
+  spawned_vehicles = {}
+  vehicle_map = {}
 end
 
 local function cleanup_all()
@@ -1235,6 +1278,12 @@ local function run_agent_director_loop()
           prop_map = {}
           hide_protag = false
           safe_native("MISC::SET_TIME_SCALE", 1.0)
+          for _, a in pairs(role_map) do
+            if a.ped and safe_native("ENTITY::DOES_ENTITY_EXIST", a.ped) then
+              safe_native("ENTITY::FREEZE_ENTITY_POSITION", a.ped, false)
+              safe_native("ENTITY::SET_ENTITY_VISIBLE", a.ped, true)
+            end
+          end
           safe_native("ENTITY::FREEZE_ENTITY_POSITION", me, false)
           safe_native("ENTITY::SET_ENTITY_VISIBLE", me, true)
           pcall(vh.bone_rotation_clear, me)
@@ -1271,15 +1320,37 @@ local function run_agent_director_loop()
             safe_native("STREAMING::NEW_LOAD_SCENE_STOP")
 
             local landed_via = "raw"
+            local road_z = nil
             if msg.use_pavement and nav and nav.pavement then
               local pv = nav.pavement(dst, msg.pavement_radius or 70.0)
               if pv then
+                -- Prevent landing on elevated rooftops/balconies: verify against nearest street road height!
+                if msg.street_level ~= false and nav.road then
+                  local rd = nav.road(pv, 45.0)
+                  if rd and rd.pos then
+                    road_z = rd.pos.z
+                    if (pv.z - rd.pos.z) > 2.4 then
+                      local pv_st = nav.pavement(rd.pos, 18.0)
+                      if pv_st and math.abs(pv_st.z - rd.pos.z) <= 2.4 then
+                        pv = pv_st
+                        landed_via = "nav.road_pavement"
+                      else
+                        pv = {x = rd.pos.x, y = rd.pos.y, z = rd.pos.z}
+                        landed_via = "nav.road"
+                      end
+                    end
+                  end
+                end
                 dst = {x = pv.x, y = pv.y, z = pv.z + 0.15}
-                landed_via = "nav.pavement"
+                if landed_via == "raw" then landed_via = "nav.pavement" end
               end
             end
             if msg.ground_snap ~= false then
-              local hit = vh.raycast({x = dst.x, y = dst.y, z = dst.z + 30.0}, {x = dst.x, y = dst.y, z = dst.z - 40.0}, {options = 7, flags = -1})
+              -- Tight vertical band around target Z first (NEVER +30m first, which snaps onto building roofs!)
+              local hit = vh.raycast({x = dst.x, y = dst.y, z = dst.z + 1.6}, {x = dst.x, y = dst.y, z = dst.z - 3.0}, {options = 7, flags = -1})
+              if (not (hit and hit.pos)) and landed_via == "raw" then
+                hit = vh.raycast({x = dst.x, y = dst.y, z = dst.z + 30.0}, {x = dst.x, y = dst.y, z = dst.z - 40.0}, {options = 7, flags = -1})
+              end
               if hit and hit.pos then
                 dst.z = hit.pos.z + 0.08
                 if landed_via == "raw" then landed_via = "raycast" end
@@ -1291,10 +1362,11 @@ local function run_agent_director_loop()
             end
             safe_native("ENTITY::FREEZE_ENTITY_POSITION", me, false)
             safe_native("WEAPON::SET_CURRENT_PED_WEAPON", me, vh.joaat("WEAPON_UNARMED"), true, 0, false, false, 0)
-            wait_frames(55)
+            wait_frames(95)
             local nowp = safe_native("ENTITY::GET_ENTITY_COORDS", me, true) or dst
             local near = vh.nearby("ped", nowp, 15.0) or {}
-            reply(msg.cmd_id, true, {pos = {nowp.x, nowp.y, nowp.z}, landed_via = landed_via, nearby_peds_15m = #near})
+            local on_street = (road_z == nil) or (math.abs(nowp.z - road_z) <= 2.8)
+            reply(msg.cmd_id, true, {pos = {nowp.x, nowp.y, nowp.z}, landed_via = landed_via, road_z = road_z, is_street_level = on_street, nearby_peds_15m = #near})
           else
             reply(msg.cmd_id, false, {error = "missing pos"})
           end
@@ -2326,6 +2398,21 @@ local function run_agent_director_loop()
                   if not (dhit and dhit.pos) then
                     cam_p = cand_p
                     cur_cam_cfg.pos = cam_p
+                  else
+                    -- Try gentle rotated/closer dolly offsets so walking streets never stall on poles
+                    local base_ang = math.atan(dolly_off.y, dolly_off.x)
+                    local base_r = math.sqrt(dolly_off.x * dolly_off.x + dolly_off.y * dolly_off.y)
+                    for _, try_cfg in ipairs({{0.42, 0.95}, {-0.42, 0.95}, {0.0, 0.72}, {0.75, 0.85}, {-0.75, 0.85}}) do
+                      local ang = base_ang + try_cfg[1]
+                      local r = base_r * try_cfg[2]
+                      local alt_c = {x = sm_tgt.x + math.cos(ang) * r, y = sm_tgt.y + math.sin(ang) * r, z = sm_tgt.z + dolly_off.z}
+                      local ahit = vh.raycast(sm_tgt, alt_c, {options = 7, flags = -1})
+                      if not (ahit and ahit.pos) then
+                        cam_p = alt_c
+                        cur_cam_cfg.pos = cam_p
+                        break
+                      end
+                    end
                   end
                 end
                 cur_cam_cfg.target = sm_tgt
@@ -2395,6 +2482,747 @@ local function run_agent_director_loop()
           wait_frames(6)
           reply(msg.cmd_id, ok_cnt == 6, {out_dir = out_dir, faces_captured = ok_cnt})
 
+        -- ============================================================================
+        -- LEONIDA-4D v5.0: LIVING-WORLD CLUSTERS, WORLD SCENARIO CHAINS, STREET
+        -- WANDER-CONVERSE, SHARED OPEN-HOOD VEHICLE & SHARED PHYSICAL FURNITURE
+        -- ============================================================================
+
+        elseif cmd == "hunt_living_cluster" then
+          -- Route A1: Scan genuine Rockstar ambient NPCs WITHOUT deleting, moving, or re-tasking anyone!
+          local basep = safe_native("ENTITY::GET_ENTITY_COORDS", me, true) or {x = 0, y = 0, z = 0}
+          local scan_r = (msg.radius or 28.0) + 0.0
+          local min_k = math.max(2, math.floor(msg.min_cluster or 2))
+          local max_k = math.max(min_k, math.min(5, math.floor(msg.max_cluster or 5)))
+          local cluster_d = (msg.cluster_dist or 4.6) + 0.0
+          local cam_d_pref = (msg.cam_dist or 3.9) + 0.0
+
+          local spawned_set = {}
+          for _, sp in ipairs(spawned_peds) do spawned_set[tostring(sp)] = true end
+          local me_s = tostring(me)
+
+          local raw_peds = vh.nearby("ped", basep, scan_r) or {}
+          local cands = {}
+          for _, p in ipairs(raw_peds) do
+            local ps = tostring(p)
+            if ps ~= me_s and not spawned_set[ps] and safe_native("ENTITY::DOES_ENTITY_EXIST", p) then
+              local is_h = safe_native("PED::IS_PED_HUMAN", p) == true
+              local is_dead = safe_native("PED::IS_PED_DEAD_OR_DYING", p, true) == true
+              local in_veh = safe_native("PED::IS_PED_IN_ANY_VEHICLE", p, false, false, false) == true
+              local in_cbt = safe_native("PED::IS_PED_IN_COMBAT", p, nil) == true
+              if is_h and (not is_dead) and (not in_veh) and (not in_cbt) then
+                local pp = safe_native("ENTITY::GET_ENTITY_COORDS", p, true)
+                if pp then
+                  local hh = safe_native("ENTITY::GET_ENTITY_HEADING", p) or 0.0
+                  local spd = safe_native("ENTITY::GET_ENTITY_SPEED", p) or 0.0
+                  local in_scn = safe_native("PED::IS_PED_USING_ANY_SCENARIO", p, false) == true
+                  local mkey = vh.model_key(p)
+                  local mname = (mkey and vh.model_name(mkey)) or "ambient_ped"
+                  cands[#cands + 1] = {
+                    ped = p, pos = pp, heading = hh, speed = spd,
+                    in_scenario = in_scn, model = mname,
+                  }
+                end
+              end
+            end
+          end
+
+          local function find_clear_cluster_cams(members, cx, cy, cz, base_d)
+            local avg_fx, avg_fy = 0.0, 0.0
+            for _, m in ipairs(members) do
+              avg_fx = avg_fx + (-math.sin(m.heading))
+              avg_fy = avg_fy + ( math.cos(m.heading))
+            end
+            local fl = math.sqrt(avg_fx * avg_fx + avg_fy * avg_fy)
+            if fl > 0.05 then avg_fx, avg_fy = avg_fx / fl, avg_fy / fl else avg_fx, avg_fy = 0.0, 1.0 end
+
+            local good = {}
+            local dists = {base_d, base_d + 0.9, math.max(2.6, base_d - 0.7)}
+            for ai = 0, 11 do
+              local ang = ai * (math.pi / 6.0)
+              local ux, uy = math.cos(ang), math.sin(ang)
+              for _, dd in ipairs(dists) do
+                local cpt = {x = cx + ux * dd, y = cy + uy * dd, z = cz + 1.48}
+                local ch0 = vh.raycast({x = cx, y = cy, z = cz + 0.95}, cpt, {options = 7, flags = -1})
+                if not (ch0 and ch0.pos) then
+                  local all_vis = true
+                  for _, m in ipairs(members) do
+                    local chm = vh.raycast({x = m.pos.x, y = m.pos.y, z = m.pos.z + 1.05}, cpt, {options = 7, flags = -1})
+                    if chm and chm.pos then
+                      -- Ignore raycast hitting one of the cluster members themselves
+                      local hit_self = false
+                      if chm.entity then
+                        local hs = tostring(chm.entity)
+                        for _, mm in ipairs(members) do
+                          if tostring(mm.ped) == hs then hit_self = true; break end
+                        end
+                      end
+                      if not hit_self then
+                        all_vis = false
+                        break
+                      end
+                    end
+                  end
+                  if all_vis then
+                    -- Front-facing alignment dot product (camera located in front of cluster's gaze)
+                    local front_dot = ux * avg_fx + uy * avg_fy
+                    good[#good + 1] = {pos = cpt, ang = ang, dist = dd, front_dot = front_dot}
+                    break
+                  end
+                end
+              end
+            end
+            if #good == 0 then return nil, nil, 0.0 end
+            table.sort(good, function(a, b) return a.front_dot > b.front_dot end)
+            local best = good[1]
+            local alt = best
+            for i = 2, #good do
+              local da = math.abs(good[i].ang - best.ang)
+              if da > math.pi then da = 2.0 * math.pi - da end
+              if da >= 0.75 then alt = good[i]; break end
+            end
+            return best.pos, alt.pos, best.front_dot
+          end
+
+          local best_cluster = nil
+          local best_score = -1e9
+          for i = 1, #cands do
+            local seed = cands[i]
+            local neigh = {}
+            for j = 1, #cands do
+              if i ~= j then
+                local o = cands[j]
+                local dx = o.pos.x - seed.pos.x
+                local dy = o.pos.y - seed.pos.y
+                local dz = math.abs(o.pos.z - seed.pos.z)
+                local dxy = math.sqrt(dx * dx + dy * dy)
+                if dxy >= 0.45 and dxy <= cluster_d and dz <= 1.25 then
+                  neigh[#neigh + 1] = {c = o, d = dxy}
+                end
+              end
+            end
+            if #neigh + 1 >= min_k then
+              table.sort(neigh, function(a, b) return a.d < b.d end)
+              local members = {seed}
+              for k = 1, math.min(#neigh, max_k - 1) do
+                members[#members + 1] = neigh[k].c
+              end
+              local sx, sy, sz, n_scn, sum_d, n_pairs = 0.0, 0.0, 0.0, 0, 0.0, 0
+              local max_r_spread = 0.0
+              for _, m in ipairs(members) do
+                sx, sy, sz = sx + m.pos.x, sy + m.pos.y, sz + m.pos.z
+                if m.in_scenario then n_scn = n_scn + 1 end
+              end
+              local cx, cy, cz = sx / #members, sy / #members, sz / #members
+              for a = 1, #members do
+                local ra = math.sqrt((members[a].pos.x - cx)^2 + (members[a].pos.y - cy)^2)
+                if ra > max_r_spread then max_r_spread = ra end
+                for b = a + 1, #members do
+                  sum_d = sum_d + math.sqrt((members[a].pos.x - members[b].pos.x)^2 + (members[a].pos.y - members[b].pos.y)^2)
+                  n_pairs = n_pairs + 1
+                end
+              end
+              local avg_pair = (n_pairs > 0) and (sum_d / n_pairs) or 0.0
+              local req_cam_d = math.max(cam_d_pref, max_r_spread * 2.1 + 1.8)
+              local cpos, calt, fdot = find_clear_cluster_cams(members, cx, cy, cz, req_cam_d)
+              if cpos then
+                local score = (#members * 2.6) + (n_scn * 4.5) + (fdot * 2.2)
+                if avg_pair >= 0.70 and avg_pair <= 3.10 then score = score + 2.5 end
+                if #members >= 3 and #members <= 4 then score = score + 1.5 end
+                -- Slight preference for clusters reasonably close to camera streaming center
+                local dist_to_me = math.sqrt((cx - basep.x)^2 + (cy - basep.y)^2)
+                score = score - dist_to_me * 0.05
+                if score > best_score then
+                  best_score = score
+                  best_cluster = {
+                    members = members,
+                    center = {cx, cy, cz},
+                    cam_pos = {cpos.x, cpos.y, cpos.z},
+                    cam_pos_alt = {calt.x, calt.y, calt.z},
+                    cam_lookat = {cx, cy, cz + 0.92},
+                    n_scn = n_scn,
+                    avg_pair = math.floor(avg_pair * 100) / 100,
+                    score = math.floor(score * 100) / 100,
+                  }
+                end
+              end
+            end
+          end
+
+          if best_cluster then
+            -- Reset tracked roles cleanly WITHOUT deleting any living ambient NPCs!
+            role_map = {protagonist = {ped = me, role = "protagonist", instance_id = 1}}
+            next_inst_id = 2
+            local roles_out = {}
+            local members_out = {}
+            for idx_m, m in ipairs(best_cluster.members) do
+              local rname = "living_" .. tostring(idx_m)
+              role_map[rname] = {ped = m.ped, role = rname, instance_id = next_inst_id}
+              next_inst_id = next_inst_id + 1
+              roles_out[#roles_out + 1] = rname
+              members_out[#members_out + 1] = {
+                role = rname,
+                model = m.model,
+                pos = {m.pos.x, m.pos.y, m.pos.z},
+                in_scenario = m.in_scenario,
+                speed_mps = math.floor(m.speed * 100) / 100,
+              }
+            end
+            if msg.hide_protagonist ~= false then
+              hide_protag = true
+              safe_native("ENTITY::SET_ENTITY_VISIBLE", me, false)
+              safe_native("ENTITY::FREEZE_ENTITY_POSITION", me, true)
+            end
+            reply(msg.cmd_id, true, {
+              cluster_size = #best_cluster.members,
+              scenario_active_count = best_cluster.n_scn,
+              avg_pair_dist_m = best_cluster.avg_pair,
+              score = best_cluster.score,
+              total_ambient_found = #cands,
+              roles = roles_out,
+              members = members_out,
+              cluster_center = best_cluster.center,
+              cam_pos = best_cluster.cam_pos,
+              cam_pos_alt = best_cluster.cam_pos_alt,
+              cam_lookat = best_cluster.cam_lookat,
+            })
+          else
+            reply(msg.cmd_id, false, {
+              error = "no unobstructed living NPC cluster found",
+              total_ambient_found = #cands,
+            })
+          end
+
+        elseif cmd == "use_world_scenario" then
+          -- Route A2: Direct actor to physically walk to & interact with a REAL Rockstar map scenario point!
+          local entry = role_map[msg.actor or ""]
+          if not entry or not safe_native("ENTITY::DOES_ENTITY_EXIST", entry.ped) then
+            reply(msg.cmd_id, false, {error = "unknown actor"})
+          else
+            local ped = entry.ped
+            safe_native("ENTITY::FREEZE_ENTITY_POSITION", ped, false)
+            safe_native("TASK::CLEAR_PED_TASKS", ped, true, false)
+            local pnow = safe_native("ENTITY::GET_ENTITY_COORDS", ped, true) or {x = 0, y = 0, z = 0}
+            local coord = msg.pos and {x = msg.pos[1] + 0.0, y = msg.pos[2] + 0.0, z = msg.pos[3] + 0.0} or pnow
+            local rad = (msg.radius or 12.0) + 0.0
+            local dur = math.floor(msg.duration_ms or -1)
+            local mode_used = "nearest_to_coord"
+            if msg.warp == true then
+              -- Verified 8-arg signature vEVfibbbb
+              safe_native("TASK::TASK_USE_NEAREST_SCENARIO_TO_COORD_WARP", ped, coord, rad, dur, true, true, false, false)
+              mode_used = "nearest_to_coord_warp"
+            else
+              -- Verified 8-arg signature vEVfibbbb
+              safe_native("TASK::TASK_USE_NEAREST_SCENARIO_TO_COORD", ped, coord, rad, dur, true, true, false, false)
+            end
+            wait_frames(math.max(4, math.floor(msg.wait_frames or 12)))
+            local has_task = safe_native("TASK::PED_HAS_USE_SCENARIO_TASK", ped) == true
+            local using_scn = safe_native("PED::IS_PED_USING_ANY_SCENARIO", ped, false) == true
+            if (not has_task) and (not using_scn) and msg.try_chain == true then
+              -- Verified 7-arg signature vEEfibbb (p1 is Entity in RAGE 9)
+              pcall(vh.native, "TASK::TASK_USE_NEAREST_SCENARIO_CHAIN_TO_COORD", ped, ped, rad, dur, true, true, false)
+              wait_frames(10)
+              has_task = safe_native("TASK::PED_HAS_USE_SCENARIO_TASK", ped) == true
+              using_scn = safe_native("PED::IS_PED_USING_ANY_SCENARIO", ped, false) == true
+              if has_task or using_scn then mode_used = "nearest_chain" end
+            end
+            local pend = safe_native("ENTITY::GET_ENTITY_COORDS", ped, true) or pnow
+            local spd = safe_native("ENTITY::GET_ENTITY_SPEED", ped) or 0.0
+            reply(msg.cmd_id, true, {
+              actor = entry.role,
+              mode = mode_used,
+              has_scenario_task = has_task,
+              using_scenario = using_scn,
+              pos = {pend.x, pend.y, pend.z},
+              speed_mps = math.floor(spd * 100) / 100,
+            })
+          end
+
+        elseif cmd == "wander_converse" then
+          -- Route A3: Genuine Rockstar street walk-and-talk (verified 4-arg vEEbb + active stride verification)
+          local e1 = role_map[msg.actor1 or "actor_1"]
+          local e2 = role_map[msg.actor2 or "actor_2"]
+          if not (e1 and e2 and safe_native("ENTITY::DOES_ENTITY_EXIST", e1.ped) and safe_native("ENTITY::DOES_ENTITY_EXIST", e2.ped)) then
+            reply(msg.cmd_id, false, {error = "unknown actor1 or actor2"})
+          else
+            local p1, p2 = e1.ped, e2.ped
+            safe_native("ENTITY::FREEZE_ENTITY_POSITION", p1, false)
+            safe_native("ENTITY::FREEZE_ENTITY_POSITION", p2, false)
+            safe_native("TASK::CLEAR_PED_TASKS", p1, true, false)
+            safe_native("TASK::CLEAR_PED_TASKS", p2, true, false)
+            local blk = (msg.block_events == true)
+            safe_native("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", p1, blk)
+            safe_native("PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", p2, blk)
+            local b2 = (msg.p2 ~= false)
+            local b3 = (msg.p3 ~= false)
+            local mode_used = "wander_and_converse"
+
+            -- Leader p1 starts natural street wandering; partner p2 runs TASK_WANDER_AND_CONVERSE_WITH_PED(p2, p1)
+            -- (avoiding symmetric A<->B deadlock!)
+            local ok1 = pcall(vh.native, "TASK::TASK_WANDER_AND_CONVERSE_WITH_PED", p1, p2, b2, b3)
+            local ok2 = pcall(vh.native, "TASK::TASK_WANDER_AND_CONVERSE_WITH_PED", p2, p1, b2, b3)
+            wait_frames(24)
+            local spd1 = safe_native("ENTITY::GET_ENTITY_SPEED", p1) or 0.0
+            local spd2 = safe_native("ENTITY::GET_ENTITY_SPEED", p2) or 0.0
+
+            -- If symmetric call stood still, drive p1 with TASK_WANDER_STANDARD and p2 conversing alongside!
+            if spd1 < 0.25 and spd2 < 0.25 then
+              safe_native("TASK::CLEAR_PED_TASKS", p1, true, false)
+              safe_native("TASK::CLEAR_PED_TASKS", p2, true, false)
+              local h1 = safe_native("ENTITY::GET_ENTITY_HEADING", p1) or 0.0
+              safe_native("TASK::TASK_WANDER_STANDARD", p1, h1, 0)
+              pcall(vh.native, "TASK::TASK_WANDER_AND_CONVERSE_WITH_PED", p2, p1, b2, b3)
+              mode_used = "wander_standard_plus_converse"
+              wait_frames(26)
+              spd1 = safe_native("ENTITY::GET_ENTITY_SPEED", p1) or 0.0
+              spd2 = safe_native("ENTITY::GET_ENTITY_SPEED", p2) or 0.0
+            end
+
+            -- If p1 still hasn't walked (e.g. sidewalk navmesh edge), walk p1 to a real pavement point 18m down the street!
+            if spd1 < 0.25 then
+              local pos1_0 = safe_native("ENTITY::GET_ENTITY_COORDS", p1, true) or {x=0,y=0,z=0}
+              local goal_pt = nil
+              if nav and nav.pavement then
+                for _, d_ang in ipairs({0.0, 1.57, 3.14, 4.71, 0.78, 2.35}) do
+                  local probe = {x = pos1_0.x + math.cos(d_ang) * 18.0, y = pos1_0.y + math.sin(d_ang) * 18.0, z = pos1_0.z}
+                  local pv = nav.pavement(probe, 10.0)
+                  if pv and math.abs(pv.z - pos1_0.z) <= 2.5 then
+                    local dist_g = math.sqrt((pv.x - pos1_0.x)^2 + (pv.y - pos1_0.y)^2)
+                    if dist_g >= 8.0 then goal_pt = pv; break end
+                  end
+                end
+              end
+              if goal_pt then
+                safe_native("TASK::CLEAR_PED_TASKS", p1, true, false)
+                safe_native("TASK::TASK_GO_TO_COORD_ANY_MEANS", p1, goal_pt, 1.25, nil, false, 0, -1.0)
+                mode_used = "pavement_stroll_plus_converse"
+                wait_frames(22)
+                spd1 = safe_native("ENTITY::GET_ENTITY_SPEED", p1) or 0.0
+              end
+            end
+
+            -- Ensure p2 walks smoothly right beside p1 looking at p1 while conversing!
+            if spd1 >= 0.25 and spd2 < 0.20 then
+              safe_native("TASK::CLEAR_PED_TASKS", p2, true, false)
+              pcall(vh.native, "TASK::TASK_FOLLOW_TO_OFFSET_OF_ENTITY",
+                p2, p1, {x = 1.00, y = -0.15, z = 0.0}, 1.32, 22000, 0.45, true, false, false, false, false)
+              safe_native("TASK::VI_TASK_LOOK_AT", p2, p1, 0, 22000, false, 2, 0)
+              safe_native("TASK::VI_TASK_LOOK_AT", p1, p2, 0, 22000, false, 2, 0)
+              mode_used = mode_used .. "_sidefollow"
+              wait_frames(18)
+              spd1 = safe_native("ENTITY::GET_ENTITY_SPEED", p1) or 0.0
+              spd2 = safe_native("ENTITY::GET_ENTITY_SPEED", p2) or 0.0
+            end
+
+            local pos1 = safe_native("ENTITY::GET_ENTITY_COORDS", p1, true) or {x=0,y=0,z=0}
+            local pos2 = safe_native("ENTITY::GET_ENTITY_COORDS", p2, true) or {x=0,y=0,z=0}
+            reply(msg.cmd_id, (spd1 >= 0.20 or spd2 >= 0.20) and ok1 and ok2, {
+              actor1 = e1.role, actor2 = e2.role, mode = mode_used,
+              pos1 = {pos1.x, pos1.y, pos1.z}, pos2 = {pos2.x, pos2.y, pos2.z},
+              speed1 = math.floor(spd1 * 100) / 100, speed2 = math.floor(spd2 * 100) / 100,
+            })
+          end
+
+        elseif cmd == "spawn_shared_vehicle" then
+          -- Route B1: Spawn ONE real everyday vehicle in a verified flat open spot, open hood/doors,
+          -- and return exact OBB-derived actor stations around engine bay & doors + clear 3/4 camera!
+          local vmodel = msg.model or "stanier"
+          local vkey = vh.find_model(vmodel)
+          if not vkey then
+            reply(msg.cmd_id, false, {error = "unknown vehicle model: " .. tostring(vmodel)})
+          else
+            local basep = safe_native("ENTITY::GET_ENTITY_COORDS", me, true) or {x = 0, y = 0, z = 0}
+            local vpos, vhead = nil, (msg.heading_rad or safe_native("ENTITY::GET_ENTITY_HEADING", me) or 0.0)
+            local spot_src = "explicit"
+            if msg.pos then
+              vpos = {x = msg.pos[1] + 0.0, y = msg.pos[2] + 0.0, z = msg.pos[3] + 0.0}
+            else
+              -- Probe candidate clear flat zones (wide enough for 4.8m car + surrounding mechanics!)
+              local function spot_fits_vehicle(pt, h)
+                local ok0, _, gz0 = probe_spot_clearance(pt, 2.35)
+                if not ok0 then return false, pt.z end
+                local fx, fy = -math.sin(h), math.cos(h)
+                local rx, ry = math.cos(h), math.sin(h)
+                -- Check front hood station, rear trunk, left & right mechanic rings
+                local checks = {
+                  {pt.x + fx * 2.6, pt.y + fy * 2.6},
+                  {pt.x - fx * 2.5, pt.y - fy * 2.5},
+                  {pt.x + rx * 2.2, pt.y + ry * 2.2},
+                  {pt.x - rx * 2.2, pt.y - ry * 2.2},
+                }
+                for _, c in ipairs(checks) do
+                  local okc, _, gzc = probe_spot_clearance({x = c[1], y = c[2], z = gz0}, 1.05)
+                  if (not okc) or math.abs(gzc - gz0) > 0.28 then return false, gz0 end
+                end
+                return true, gz0
+              end
+
+              if msg.use_road and nav and nav.road then
+                local rd = nav.road(basep, 28.0)
+                if rd and rd.pos then
+                  local okr, gzr = spot_fits_vehicle(rd.pos, rd.heading or 0.0)
+                  if okr then
+                    vpos = {x = rd.pos.x, y = rd.pos.y, z = gzr}
+                    vhead = rd.heading or 0.0
+                    spot_src = "nav.road"
+                  end
+                end
+              end
+              if not vpos then
+                local radii = {0.0, 3.5, 7.0, 10.5, 14.5}
+                local dirs = {0.0, 0.7854, 1.5708, 2.3562, 3.1416, 3.9270, 4.7124, 5.4978}
+                local heads = {0.0, 0.7854, 1.5708, 2.3562}
+                for _, rad in ipairs(radii) do
+                  if vpos then break end
+                  if rad > 0.0 then vh.wait(0) end
+                  local dlist = (rad == 0.0) and {0.0} or dirs
+                  for _, da in ipairs(dlist) do
+                    if vpos then break end
+                    local cand = {x = basep.x + math.cos(da) * rad, y = basep.y + math.sin(da) * rad, z = basep.z}
+                    for _, hh in ipairs(heads) do
+                      local okv, gzv = spot_fits_vehicle(cand, hh)
+                      if okv then
+                        vpos = {x = cand.x, y = cand.y, z = gzv}
+                        vhead = hh
+                        spot_src = "flat_open_probe"
+                        break
+                      end
+                    end
+                  end
+                end
+              end
+            end
+
+            if not vpos then
+              reply(msg.cmd_id, false, {error = "no flat open vehicle spot found within 14.5m"})
+            else
+              -- Clear any stray parked vehicle/ped right inside the car footprint before spawning!
+              local near_v = vh.nearby("vehicle", vpos, 5.5) or {}
+              for _, nv in ipairs(near_v) do pcall(vh.delete_entity, nv) end
+              wait_frames(3)
+
+              local veh = vh.spawn_vehicle(vkey, vpos, vhead)
+              if not veh or not safe_native("ENTITY::DOES_ENTITY_EXIST", veh) then
+                reply(msg.cmd_id, false, {error = "vh.spawn_vehicle failed for " .. tostring(vmodel)})
+              else
+                spawned_vehicles[#spawned_vehicles + 1] = veh
+                vh.entity_owner(veh, "research_capture")
+                local vid = msg.veh_id or ("veh_" .. tostring(#spawned_vehicles))
+                vehicle_map[vid] = veh
+
+                safe_native("VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY", veh, false, 0, false)
+                safe_native("VEHICLE::SET_VEHICLE_HANDBRAKE", veh, true)
+                safe_native("ENTITY::SET_ENTITY_INVINCIBLE", veh, true)
+                if msg.engine_on ~= false then
+                  safe_native("VEHICLE::SET_VEHICLE_ENGINE_ON", veh, true, true, false)
+                end
+                wait_frames(12)
+
+                -- Open hood (4) and any requested doors visibly!
+                local doors = msg.open_doors or {4}
+                local inst = (msg.instant_doors == true)
+                for _, d_idx in ipairs(doors) do
+                  safe_native("VEHICLE::SET_VEHICLE_DOOR_OPEN", veh, math.floor(d_idx), false, inst)
+                end
+                wait_frames(inst and 6 or 24)
+                local hood_ratio = safe_native("VEHICLE::GET_VEHICLE_DOOR_ANGLE_RATIO", veh, 4) or 0.0
+                if msg.freeze_vehicle == true then
+                  safe_native("ENTITY::FREEZE_ENTITY_POSITION", veh, true)
+                end
+
+                local vp = safe_native("ENTITY::GET_ENTITY_COORDS", veh, true) or vpos
+                local vh_now = safe_native("ENTITY::GET_ENTITY_HEADING", veh) or vhead
+                local bmin, bmax, obb_src = get_entity_obb(veh, vkey, vmodel)
+                bmin = bmin or {-1.00, -2.35, -0.55}
+                bmax = bmax or { 1.00,  2.35,  1.05}
+
+                local function veh_world_pt(lx, ly, lz, snap_g)
+                  local wp = safe_native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", veh, {x = lx, y = ly, z = lz})
+                  if not wp then return {x = vp.x, y = vp.y, z = vp.z} end
+                  if snap_g then
+                    local gh = vh.raycast({x = wp.x, y = wp.y, z = vp.z + 1.3}, {x = wp.x, y = wp.y, z = vp.z - 2.2}, {options = 7, flags = -1})
+                    if gh and gh.pos and math.abs(gh.pos.z - vp.z) <= 0.85 then
+                      wp.z = gh.pos.z + 0.04
+                    else
+                      wp.z = vp.z
+                    end
+                  end
+                  return wp
+                end
+
+                local eng_bay = veh_world_pt(0.0, bmax[2] - 0.45, 0.25, false)
+                local cabin_l = veh_world_pt(bmin[1], 0.15, 0.20, false)
+                local cabin_r = veh_world_pt(bmax[1], 0.15, 0.20, false)
+                local trunk_pt = veh_world_pt(0.0, bmin[2] + 0.25, 0.20, false)
+
+                local function make_station(lx, ly, face_pt)
+                  local wp = veh_world_pt(lx, ly, 0.0, true)
+                  local hh = math.atan(-(face_pt.x - wp.x), (face_pt.y - wp.y)) % (2.0 * math.pi)
+                  return {x = wp.x, y = wp.y, z = wp.z, heading = hh}
+                end
+
+                local stations = {
+                  engine_front        = make_station(0.0,            bmax[2] + 0.56, eng_bay),
+                  engine_left_fender  = make_station(bmin[1] - 0.58, bmax[2] - 0.52, eng_bay),
+                  engine_right_fender = make_station(bmax[1] + 0.58, bmax[2] - 0.52, eng_bay),
+                  driver_door         = make_station(bmin[1] - 0.88, 0.18,           cabin_l),
+                  passenger_door      = make_station(bmax[1] + 0.88, 0.18,           cabin_r),
+                  rear_trunk          = make_station(0.0,            bmin[2] - 0.65, trunk_pt),
+                }
+
+                -- Pick unobstructed hero 3/4 front-left and 3/4 front-right camera vantages!
+                local look_pt = veh_world_pt(0.0, bmax[2] * 0.45, 0.45, false)
+                local cam_cands = {
+                  veh_world_pt(bmin[1] - 2.95, bmax[2] + 2.45, 1.38, false),
+                  veh_world_pt(bmax[1] + 2.95, bmax[2] + 2.45, 1.38, false),
+                  veh_world_pt(bmin[1] - 3.30, bmax[2] + 1.40, 1.55, false),
+                  veh_world_pt(bmax[1] + 3.30, bmax[2] + 1.40, 1.55, false),
+                  veh_world_pt(0.0,            bmax[2] + 3.85, 1.60, false),
+                }
+                local clear_cams = {}
+                for _, cc in ipairs(cam_cands) do
+                  local ch = vh.raycast(look_pt, cc, {options = 7, flags = -1})
+                  if not (ch and ch.pos) or (ch.entity and tostring(ch.entity) == tostring(veh)) then
+                    clear_cams[#clear_cams + 1] = cc
+                  end
+                end
+                local cam1 = clear_cams[1] or cam_cands[1]
+                local cam2 = clear_cams[2] or cam_cands[2]
+
+                reply(msg.cmd_id, true, {
+                  veh_id = vid,
+                  handle = tostring(veh),
+                  model = vmodel,
+                  spot_source = spot_src,
+                  world_pos = {vp.x, vp.y, vp.z},
+                  heading_rad = vh_now,
+                  obb_min = bmin,
+                  obb_max = bmax,
+                  obb_source = obb_src,
+                  hood_angle = math.floor(hood_ratio * 1000) / 1000,
+                  engine_bay_world = {eng_bay.x, eng_bay.y, eng_bay.z},
+                  stations = stations,
+                  stage_center = {x = look_pt.x, y = look_pt.y, z = vp.z},
+                  cam_pos = {cam1.x, cam1.y, cam1.z},
+                  cam_pos_alt = {cam2.x, cam2.y, cam2.z},
+                  cam_lookat = {look_pt.x, look_pt.y, look_pt.z},
+                })
+              end
+            end
+          end
+
+        elseif cmd == "vehicle_task" then
+          -- Route B1: Real Rockstar vehicle door / enter / leave interaction
+          local vid = msg.veh_id or "veh_1"
+          local veh = vehicle_map[vid]
+          local tname = msg.task or "open_door"
+          if not (veh and safe_native("ENTITY::DOES_ENTITY_EXIST", veh)) then
+            reply(msg.cmd_id, false, {error = "unknown veh_id: " .. tostring(vid)})
+          elseif tname == "door_open" then
+            safe_native("VEHICLE::SET_VEHICLE_DOOR_OPEN", veh, math.floor(msg.door or 4), false, msg.instant == true)
+            wait_frames(math.max(0, math.floor(msg.wait_frames or 12)))
+            reply(msg.cmd_id, true, {veh_id = vid, task = tname, door = math.floor(msg.door or 4)})
+          elseif tname == "door_shut" then
+            safe_native("VEHICLE::SET_VEHICLE_DOOR_SHUT", veh, math.floor(msg.door or 4), msg.instant == true)
+            wait_frames(math.max(0, math.floor(msg.wait_frames or 12)))
+            reply(msg.cmd_id, true, {veh_id = vid, task = tname, door = math.floor(msg.door or 4)})
+          else
+            local entry = role_map[msg.actor or ""]
+            if not (entry and safe_native("ENTITY::DOES_ENTITY_EXIST", entry.ped)) then
+              reply(msg.cmd_id, false, {error = "unknown actor"})
+            else
+              local ped = entry.ped
+              safe_native("ENTITY::FREEZE_ENTITY_POSITION", ped, false)
+              safe_native("ENTITY::FREEZE_ENTITY_POSITION", veh, false)
+              safe_native("TASK::CLEAR_PED_TASKS", ped, true, false)
+              local seat = math.floor(msg.seat or -1)
+              local spd = (msg.speed or 1.25) + 0.0
+              local tmo = math.floor(msg.timeout_ms or 6000)
+              if tname == "open_door" then
+                -- Verified 5-arg vEEiif
+                safe_native("TASK::TASK_OPEN_VEHICLE_DOOR", ped, veh, tmo, seat, spd)
+              elseif tname == "enter" then
+                -- Verified 6-arg vEEiifi
+                safe_native("TASK::TASK_ENTER_VEHICLE", ped, veh, tmo, seat, spd, math.floor(msg.flag or 1))
+              elseif tname == "leave" then
+                -- Live-verified 3-arg vEii
+                safe_native("TASK::TASK_LEAVE_ANY_VEHICLE", ped, 0, math.floor(msg.flag or 0))
+              end
+              if msg.wait_frames and msg.wait_frames > 0 then
+                wait_frames(math.floor(msg.wait_frames))
+              end
+              reply(msg.cmd_id, true, {actor = entry.role, veh_id = vid, task = tname, seat = seat})
+            end
+          end
+
+        elseif cmd == "spawn_shared_furniture" then
+          -- Route B2: Spawn ONE real physical table / workbench / cafe counter prop at stage center,
+          -- snap cleanly to ground & freeze, return tight OBB-derived stations along tabletop edges!
+          local fmodel = msg.model or "prop_am_workbench_wood_01a"
+          local fkey = vh.find_model(fmodel)
+          if not fkey then
+            reply(msg.cmd_id, false, {error = "unknown furniture model: " .. tostring(fmodel)})
+          else
+            local basep = safe_native("ENTITY::GET_ENTITY_COORDS", me, true) or {x = 0, y = 0, z = 0}
+            local fpos, fhead = nil, (msg.heading_rad or safe_native("ENTITY::GET_ENTITY_HEADING", me) or 0.0)
+            if msg.pos then
+              fpos = {x = msg.pos[1] + 0.0, y = msg.pos[2] + 0.0, z = msg.pos[3] + 0.0}
+            else
+              local radii = {0.0, 2.5, 5.5, 8.5, 11.5}
+              local dirs = {0.0, 0.7854, 1.5708, 2.3562, 3.1416, 3.9270, 4.7124, 5.4978}
+              for _, rad in ipairs(radii) do
+                if fpos then break end
+                local dlist = (rad == 0.0) and {0.0} or dirs
+                for _, da in ipairs(dlist) do
+                  local cand = {x = basep.x + math.cos(da) * rad, y = basep.y + math.sin(da) * rad, z = basep.z}
+                  local ok0, _, gz0 = probe_spot_clearance(cand, 2.30)
+                  if ok0 then
+                    local flat = true
+                    for k = 0, 3 do
+                      local a = k * 1.5708
+                      local okk, _, gzk = probe_spot_clearance({x = cand.x + math.cos(a) * 1.7, y = cand.y + math.sin(a) * 1.7, z = gz0}, 0.90)
+                      if (not okk) or math.abs(gzk - gz0) > 0.22 then flat = false; break end
+                    end
+                    if flat then
+                      fpos = {x = cand.x, y = cand.y, z = gz0}
+                      break
+                    end
+                  end
+                end
+              end
+            end
+
+            if not fpos then
+              reply(msg.cmd_id, false, {error = "no flat clear spot for shared furniture within 11.5m"})
+            else
+              local obj = vh.spawn_object(fkey, fpos)
+              if not obj or not safe_native("ENTITY::DOES_ENTITY_EXIST", obj) then
+                reply(msg.cmd_id, false, {error = "vh.spawn_object failed for " .. tostring(fmodel)})
+              else
+                spawned_objects[#spawned_objects + 1] = obj
+                vh.entity_owner(obj, "research_capture")
+                local pid = msg.prop_id or ("furniture_" .. tostring(#spawned_objects))
+                prop_map[pid] = obj
+
+                safe_native("ENTITY::SET_ENTITY_HEADING", obj, fhead)
+                safe_native("OBJECT::PLACE_OBJECT_ON_GROUND_PROPERLY", obj, false, false)
+                wait_frames(8)
+                safe_native("ENTITY::FREEZE_ENTITY_POSITION", obj, true)
+                safe_native("ENTITY::SET_ENTITY_INVINCIBLE", obj, true)
+
+                local op = safe_native("ENTITY::GET_ENTITY_COORDS", obj, true) or fpos
+                local bmin, bmax, obb_src = get_entity_obb(obj, fkey, fmodel)
+                bmin = bmin or {-0.75, -0.45, 0.0}
+                bmax = bmax or { 0.75,  0.45, 0.85}
+                local sx_len = bmax[1] - bmin[1]
+                local sy_len = bmax[2] - bmin[2]
+                local cx_l = 0.5 * (bmin[1] + bmax[1])
+                local cy_l = 0.5 * (bmin[2] + bmax[2])
+                local pad = (msg.station_pad or 0.50) + 0.0
+
+                local function obj_world_pt(lx, ly, lz, snap_g)
+                  local wp = safe_native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", obj, {x = lx, y = ly, z = lz})
+                  if not wp then return {x = op.x, y = op.y, z = op.z} end
+                  if snap_g then
+                    local gh = vh.raycast({x = wp.x, y = wp.y, z = op.z + 1.3}, {x = wp.x, y = wp.y, z = op.z - 2.0}, {options = 7, flags = -1})
+                    if gh and gh.pos and math.abs(gh.pos.z - op.z) <= 0.85 then
+                      wp.z = gh.pos.z + 0.04
+                    else
+                      wp.z = fpos.z
+                    end
+                  end
+                  return wp
+                end
+
+                local center_top = obj_world_pt(cx_l, cy_l, bmax[3], false)
+                local function make_f_station(lx, ly, face_lx, face_ly)
+                  local wp = obj_world_pt(lx, ly, 0.0, true)
+                  local fp = obj_world_pt(face_lx, face_ly, 0.0, false)
+                  local hh = math.atan(-(fp.x - wp.x), (fp.y - wp.y)) % (2.0 * math.pi)
+                  return {x = wp.x, y = wp.y, z = wp.z, heading = hh}
+                end
+
+                -- Place 4 well-spaced stations along tabletop edges (guaranteed >=1.05m pairwise spacing!)
+                local stations = {}
+                local cam_cands = {}
+                if sx_len >= sy_len then
+                  local off_x = math.max(0.55, sx_len * 0.30)
+                  if sx_len >= 1.55 then
+                    stations = {
+                      front_left  = make_f_station(cx_l - off_x, bmin[2] - pad, cx_l - off_x * 0.3, cy_l),
+                      front_right = make_f_station(cx_l + off_x, bmin[2] - pad, cx_l + off_x * 0.3, cy_l),
+                      back_left   = make_f_station(cx_l - off_x, bmax[2] + pad, cx_l - off_x * 0.3, cy_l),
+                      back_right  = make_f_station(cx_l + off_x, bmax[2] + pad, cx_l + off_x * 0.3, cy_l),
+                    }
+                  else
+                    stations = {
+                      front_left  = make_f_station(cx_l,          bmin[2] - pad, cx_l, cy_l),
+                      front_right = make_f_station(bmax[1] + pad, cy_l,          cx_l, cy_l),
+                      back_left   = make_f_station(bmin[1] - pad, cy_l,          cx_l, cy_l),
+                      back_right  = make_f_station(cx_l,          bmax[2] + pad, cx_l, cy_l),
+                    }
+                  end
+                  cam_cands = {
+                    obj_world_pt(cx_l - 2.35, bmin[2] - 2.85, bmax[3] + 1.05, false),
+                    obj_world_pt(cx_l + 2.35, bmin[2] - 2.85, bmax[3] + 1.05, false),
+                    obj_world_pt(cx_l - 2.35, bmax[2] + 2.85, bmax[3] + 1.05, false),
+                    obj_world_pt(cx_l + 2.35, bmax[2] + 2.85, bmax[3] + 1.05, false),
+                  }
+                else
+                  local off_y = math.max(0.55, sy_len * 0.30)
+                  if sy_len >= 1.55 then
+                    stations = {
+                      front_left  = make_f_station(bmin[1] - pad, cy_l - off_y, cx_l, cy_l - off_y * 0.3),
+                      front_right = make_f_station(bmin[1] - pad, cy_l + off_y, cx_l, cy_l + off_y * 0.3),
+                      back_left   = make_f_station(bmax[1] + pad, cy_l - off_y, cx_l, cy_l - off_y * 0.3),
+                      back_right  = make_f_station(bmax[1] + pad, cy_l + off_y, cx_l, cy_l + off_y * 0.3),
+                    }
+                  else
+                    stations = {
+                      front_left  = make_f_station(bmin[1] - pad, cy_l,          cx_l, cy_l),
+                      front_right = make_f_station(cx_l,          bmax[2] + pad, cx_l, cy_l),
+                      back_left   = make_f_station(cx_l,          bmin[2] - pad, cx_l, cy_l),
+                      back_right  = make_f_station(bmax[1] + pad, cy_l,          cx_l, cy_l),
+                    }
+                  end
+                  cam_cands = {
+                    obj_world_pt(bmin[1] - 2.85, cy_l - 2.35, bmax[3] + 1.05, false),
+                    obj_world_pt(bmin[1] - 2.85, cy_l + 2.35, bmax[3] + 1.05, false),
+                    obj_world_pt(bmax[1] + 2.85, cy_l - 2.35, bmax[3] + 1.05, false),
+                    obj_world_pt(bmax[1] + 2.85, cy_l + 2.35, bmax[3] + 1.05, false),
+                  }
+                end
+
+                local look_pt = {x = center_top.x, y = center_top.y, z = center_top.z + 0.20}
+                local clear_cams = {}
+                for _, cc in ipairs(cam_cands) do
+                  local ch = vh.raycast(look_pt, cc, {options = 7, flags = -1})
+                  if not (ch and ch.pos) or (ch.entity and tostring(ch.entity) == tostring(obj)) then
+                    clear_cams[#clear_cams + 1] = cc
+                  end
+                end
+                local cam1 = clear_cams[1] or cam_cands[1]
+                local cam2 = clear_cams[2] or cam_cands[2]
+
+                reply(msg.cmd_id, true, {
+                  prop_id = pid,
+                  handle = tostring(obj),
+                  model = fmodel,
+                  world_pos = {op.x, op.y, op.z},
+                  heading_rad = fhead,
+                  obb_min = bmin,
+                  obb_max = bmax,
+                  obb_source = obb_src,
+                  table_top_z = center_top.z,
+                  stations = stations,
+                  stage_center = {x = op.x, y = op.y, z = fpos.z},
+                  cam_pos = {cam1.x, cam1.y, cam1.z},
+                  cam_pos_alt = {cam2.x, cam2.y, cam2.z},
+                  cam_lookat = {look_pt.x, look_pt.y, look_pt.z},
+                })
+              end
+            end
+          end
+
         elseif cmd == "teardown" then
           cleanup_all()
           reply(msg.cmd_id, true, {status = "torn_down"})
@@ -2409,10 +3237,255 @@ local function run_agent_director_loop()
   end
 end
 
--- Auto-start either Interactive Agent Director Mode (when agent_mode.txt exists) or Automated Batch Capture
+-- ============================================================================
+-- ROUTE C: Non-Intrusive Live Gameplay / Mission / Shop Shadow Capture Mode
+-- Activated ONLY when shadow_mode.txt exists (Play-GTA6-LiveShadowCapture.cmd).
+-- NEVER interferes with player control, missions, HUD, or normal saves!
+--   F6: 60-frame live gameplay multi-modal burst (zero freeze / zero interruption)
+--   F7: Brief (~3s) synchronized 10-cam (2xEGO + 8xEXO) freeze-snap, then resume!
+--   F8: Toggle automatic 30-frame background shadow sampling every 20 seconds
+-- ============================================================================
+local function run_shadow_capture_loop()
+  local SHADOW_RAW_ROOT = "D:\\GTA6-MV-Bench\\shadow_raw"
+  shadow_mode_active = true
+  log("=== Leonida-4D v5.0 LIVE SHADOW CAPTURE MODE Starting ===")
+
+  local me = nil
+  for _ = 1, 1200 do
+    me = safe_native("PLAYER::PLAYER_PED_ID")
+    if me and safe_native("ENTITY::DOES_ENTITY_EXIST", me) then
+      local pos = safe_native("ENTITY::GET_ENTITY_COORDS", me, true)
+      if pos and (math.abs(pos.x) > 1.0 or math.abs(pos.y) > 1.0) then break end
+    end
+    vh.wait(0)
+  end
+  if not me then
+    log("ERR: Shadow mode: player ped never appeared")
+    return
+  end
+
+  local gb_ready = false
+  for _ = 1, 240 do
+    if wait_gbuffer_ready(60) then gb_ready = true; break end
+  end
+  log("Shadow mode: gbuffer_ready=" .. tostring(gb_ready))
+
+  local function toast(msg_txt, sec)
+    shadow_status_line = msg_txt
+    shadow_status_until = vh.ticks() + math.floor((sec or 4.5) * 1000)
+    pcall(vh.hud.toast, msg_txt, sec or 4.5)
+    log("[SHADOW] " .. msg_txt)
+  end
+
+  vh.hotkey("F6", function()
+    if not shadow_busy then shadow_req_f6 = true end
+  end)
+  vh.hotkey("F7", function()
+    if not shadow_busy then shadow_req_f7 = true end
+  end)
+  vh.hotkey("F8", function()
+    shadow_auto_f8 = not shadow_auto_f8
+    toast(shadow_auto_f8 and "Auto Shadow Sampling ON (30f every 20s)" or "Auto Shadow Sampling OFF", 3.5)
+  end)
+
+  toast("Shadow Capture READY | F6:60f Burst | F7:10-Cam Sync | F8:Auto-20s", 6.0)
+
+  local clip_idx = 0
+  local last_auto_ms = vh.ticks()
+
+  local function gather_live_actors(max_nearby, rad)
+    local p_me = safe_native("PLAYER::PLAYER_PED_ID") or me
+    local list = {{ped = p_me, role = "player", instance_id = 1}}
+    local mpos = safe_native("ENTITY::GET_ENTITY_COORDS", p_me, true) or {x=0,y=0,z=0}
+    local near = vh.nearby("ped", mpos, rad or 12.0) or {}
+    local me_s = tostring(p_me)
+    local cnt = 0
+    for _, np in ipairs(near) do
+      if tostring(np) ~= me_s and safe_native("ENTITY::DOES_ENTITY_EXIST", np) then
+        if safe_native("PED::IS_PED_HUMAN", np) == true and safe_native("PED::IS_PED_DEAD_OR_DYING", np, true) ~= true then
+          cnt = cnt + 1
+          if cnt <= (max_nearby or 5) then
+            list[#list + 1] = {ped = np, role = "live_npc_" .. tostring(cnt), instance_id = 1 + cnt}
+          end
+        end
+      end
+    end
+    return p_me, mpos, list
+  end
+
+  local function capture_shadow_burst(kind_tag, num_frames, stride_frames)
+    shadow_busy = true
+    clip_idx = clip_idx + 1
+    local t_ms = vh.ticks()
+    local clip_id = string.format("shadow_%s_%03d_%d", kind_tag, clip_idx, t_ms)
+    local out_dir = SHADOW_RAW_ROOT .. "\\" .. clip_id
+    shadow_status_line = string.format("%s (%df)...", clip_id, num_frames)
+    log(string.format("[SHADOW] Starting %s (%d frames, stride %d) -> %s", clip_id, num_frames, stride_frames, out_dir))
+
+    local captured = 0
+    for fi = 1, num_frames do
+      local p_me, mpos, actors = gather_live_actors(5, 14.0)
+      local cpos = safe_native("CAM::GET_FINAL_RENDERED_CAM_COORD") or mpos
+      local cfov = safe_native("CAM::GET_FINAL_RENDERED_CAM_FOV") or 50.0
+      local cam_cfg = {
+        pos = cpos, target = mpos, fov = cfov,
+        cam_type = "live_gameplay", cam_tag = "live_gameplay_cam",
+        scene_tag = "live_shadow_" .. kind_tag, lighting_tag = "live_world",
+      }
+      local prefix = string.format("f%03d", fi)
+      local meta = build_frame_meta(clip_id, "live_gameplay_" .. kind_tag, cam_cfg, actors)
+      local ok_s, _ = trigger_and_wait_capture("full", out_dir, prefix, meta)
+      if ok_s then captured = captured + 1 end
+      shadow_status_line = string.format("%s %d/%df", kind_tag:upper(), fi, num_frames)
+      wait_frames(stride_frames)
+    end
+    shadow_busy = false
+    toast(string.format("Saved %s (%d/%df)", clip_id, captured, num_frames), 3.5)
+  end
+
+  local function capture_shadow_sync10()
+    shadow_busy = true
+    clip_idx = clip_idx + 1
+    local t_ms = vh.ticks()
+    local clip_id = string.format("shadow_sync10_%03d_%d", clip_idx, t_ms)
+    local out_dir = SHADOW_RAW_ROOT .. "\\" .. clip_id
+    shadow_status_line = "F7 10-Cam Sync Freeze-Snap..."
+    log("[SHADOW] Starting F7 10-Cam Sync -> " .. out_dir)
+
+    local p_me, mpos, actors = gather_live_actors(4, 10.0)
+    local mh = safe_native("ENTITY::GET_ENTITY_HEADING", p_me) or 0.0
+    -- Compute scene center across player + closest live NPC (if within 5m)
+    local center = {x = mpos.x, y = mpos.y, z = mpos.z}
+    if #actors >= 2 then
+      local p2 = safe_native("ENTITY::GET_ENTITY_COORDS", actors[2].ped, true)
+      if p2 then
+        local d12 = math.sqrt((p2.x - mpos.x)^2 + (p2.y - mpos.y)^2)
+        if d12 <= 5.5 then
+          center = {x = 0.5 * (mpos.x + p2.x), y = 0.5 * (mpos.y + p2.y), z = 0.5 * (mpos.z + p2.z)}
+        end
+      end
+    end
+
+    -- Freeze briefly (~3s total) to lock exact 3D instant across all 10 cameras!
+    safe_native("MISC::SET_TIME_SCALE", 0.0)
+    wait_frames(4)
+
+    local ok_cnt = 0
+    -- 1. EGO-01: Player First-Person POV
+    local h1 = safe_native("PED::GET_PED_BONE_COORDS", p_me, BONE_TAGS["SKEL_HEAD"], {x=0,y=0,z=0}) or {x=mpos.x, y=mpos.y, z=mpos.z + 0.65}
+    local fx1, fy1 = -math.sin(mh), math.cos(mh)
+    local ego1_tgt = {x = h1.x + fx1 * 3.0, y = h1.y + fy1 * 3.0, z = h1.z - 0.12}
+    if #actors >= 2 then
+      local t2 = safe_native("PED::GET_PED_BONE_COORDS", actors[2].ped, BONE_TAGS["SKEL_SPINE3"], {x=0,y=0,z=0})
+      if t2 and (math.abs(t2.x) > 0.1 or math.abs(t2.y) > 0.1) then
+        local dx, dy = t2.x - h1.x, t2.y - h1.y
+        local L = math.max(0.05, math.sqrt(dx*dx + dy*dy))
+        fx1, fy1 = dx / L, dy / L
+        ego1_tgt = t2
+      end
+    end
+    local ego1_pos = {x = h1.x + fx1 * 0.24, y = h1.y + fy1 * 0.24, z = h1.z + 0.04}
+    safe_native("ENTITY::SET_ENTITY_VISIBLE", p_me, false)
+    move_rig_cam(ego1_pos, ego1_tgt, 78.0, 0.0)
+    wait_frames(8)
+    local m1 = build_frame_meta(clip_id, "shadow_sync10_live", {
+      pos = ego1_pos, target = ego1_tgt, fov = 78.0, cam_type = "ego", cam_tag = "ego01_player",
+      scene_tag = "live_shadow_sync10", lighting_tag = "live_world",
+    }, actors)
+    if trigger_and_wait_capture("full", out_dir, "ego01_player", m1) then ok_cnt = ok_cnt + 1 end
+    safe_native("ENTITY::SET_ENTITY_VISIBLE", p_me, true)
+
+    -- 2. EGO-02: Closest Live NPC POV looking back at Player (or tight over-shoulder if solo)
+    if #actors >= 2 then
+      local npc1 = actors[2].ped
+      local h2 = safe_native("PED::GET_PED_BONE_COORDS", npc1, BONE_TAGS["SKEL_HEAD"], {x=0,y=0,z=0})
+        or safe_native("ENTITY::GET_ENTITY_COORDS", npc1, true)
+      local tgt1 = safe_native("PED::GET_PED_BONE_COORDS", p_me, BONE_TAGS["SKEL_SPINE3"], {x=0,y=0,z=0}) or mpos
+      if h2 then
+        local dx, dy = tgt1.x - h2.x, tgt1.y - h2.y
+        local L = math.max(0.05, math.sqrt(dx*dx + dy*dy))
+        local ego2_pos = {x = h2.x + (dx/L)*0.24, y = h2.y + (dy/L)*0.24, z = h2.z + 0.04}
+        safe_native("ENTITY::SET_ENTITY_VISIBLE", npc1, false)
+        move_rig_cam(ego2_pos, tgt1, 78.0, 0.0)
+        wait_frames(8)
+        local m2 = build_frame_meta(clip_id, "shadow_sync10_live", {
+          pos = ego2_pos, target = tgt1, fov = 78.0, cam_type = "ego", cam_tag = "ego02_live_npc_1",
+          scene_tag = "live_shadow_sync10", lighting_tag = "live_world",
+        }, actors)
+        if trigger_and_wait_capture("full", out_dir, "ego02_live_npc_1", m2) then ok_cnt = ok_cnt + 1 end
+        safe_native("ENTITY::SET_ENTITY_VISIBLE", npc1, true)
+      end
+    else
+      local ocp, _ = safe_orbit_position(center, mh, 22.0, 14.0, 1.55, 0.25)
+      local otgt = {x = center.x, y = center.y, z = center.z + 0.25}
+      move_rig_cam(ocp, otgt, 52.0, 0.0)
+      wait_frames(8)
+      local m2 = build_frame_meta(clip_id, "shadow_sync10_live", {
+        pos = ocp, target = otgt, fov = 52.0, cam_type = "ego", cam_tag = "ego02_closeup",
+        scene_tag = "live_shadow_sync10", lighting_tag = "live_world",
+      }, actors)
+      if trigger_and_wait_capture("full", out_dir, "ego02_closeup", m2) then ok_cnt = ok_cnt + 1 end
+    end
+
+    -- 3. EXO-01..08: 8 Wall-Safe 360° Synchronized Orbit Cameras!
+    local exo_views = {
+      {az =   0, el = 12, d = 3.2, fov = 48, tag = "exo01_az000_el+12"},
+      {az =  45, el = 16, d = 3.3, fov = 48, tag = "exo02_az045_el+16"},
+      {az =  90, el = 12, d = 3.2, fov = 48, tag = "exo03_az090_el+12"},
+      {az = 135, el = 22, d = 3.5, fov = 48, tag = "exo04_az135_el+22"},
+      {az = 180, el = 12, d = 3.2, fov = 48, tag = "exo05_az180_el+12"},
+      {az = 225, el = 22, d = 3.5, fov = 48, tag = "exo06_az225_el+22"},
+      {az = 270, el = 10, d = 3.2, fov = 48, tag = "exo07_az270_el+10"},
+      {az = 315, el =  4, d = 2.9, fov = 48, tag = "exo08_az315_el+04"},
+    }
+    for _, v in ipairs(exo_views) do
+      local cpos, _ = safe_orbit_position(center, mh, v.az, v.el, v.d, 0.12)
+      local ctgt = {x = center.x, y = center.y, z = center.z + 0.12}
+      move_rig_cam(cpos, ctgt, v.fov, 0.0)
+      wait_frames(8)
+      local mv = build_frame_meta(clip_id, "shadow_sync10_live", {
+        pos = cpos, target = ctgt, fov = v.fov, azim_deg = v.az, elev_deg = v.el, dist_m = v.d,
+        cam_type = "exo", cam_tag = v.tag, scene_tag = "live_shadow_sync10", lighting_tag = "live_world",
+      }, actors)
+      if trigger_and_wait_capture("full", out_dir, v.tag, mv) then ok_cnt = ok_cnt + 1 end
+    end
+
+    -- Immediately restore live gameplay camera & normal time scale!
+    destroy_rig_cam()
+    for _, a in ipairs(actors) do
+      if safe_native("ENTITY::DOES_ENTITY_EXIST", a.ped) then
+        safe_native("ENTITY::SET_ENTITY_VISIBLE", a.ped, true)
+      end
+    end
+    safe_native("MISC::SET_TIME_SCALE", 1.0)
+    wait_frames(2)
+    shadow_busy = false
+    toast(string.format("Saved %s (%d/10 cams) — back in control!", clip_id, ok_cnt), 4.0)
+  end
+
+  while true do
+    vh.wait(0)
+    if shadow_req_f6 then
+      shadow_req_f6 = false
+      pcall(capture_shadow_burst, "burst60", 60, 2)
+    elseif shadow_req_f7 then
+      shadow_req_f7 = false
+      pcall(capture_shadow_sync10)
+    elseif shadow_auto_f8 and (vh.ticks() - last_auto_ms >= 20000) then
+      last_auto_ms = vh.ticks()
+      local p_me = safe_native("PLAYER::PLAYER_PED_ID")
+      if p_me and safe_native("ENTITY::DOES_ENTITY_EXIST", p_me) and safe_native("PED::IS_PED_DEAD_OR_DYING", p_me, true) ~= true then
+        pcall(capture_shadow_burst, "auto30", 30, 3)
+      end
+    end
+  end
+end
+
+-- Auto-start Agent Director (agent_mode.txt), Live Shadow Capture (shadow_mode.txt), or Batch Capture
 vh.after(1000, function()
   local is_agent = vh.read_file("agent_mode.txt") ~= nil
-  local entry = is_agent and run_agent_director_loop or run_capture_session
+  local is_shadow = vh.read_file("shadow_mode.txt") ~= nil
+  local entry = is_agent and run_agent_director_loop or (is_shadow and run_shadow_capture_loop or run_capture_session)
   local ok, err = pcall(entry)
   if not ok then
     log("FATAL LUA ERROR: " .. tostring(err))
