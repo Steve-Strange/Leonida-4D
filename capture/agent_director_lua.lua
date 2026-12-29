@@ -1367,6 +1367,289 @@ local function run_agent_director_loop()
             reply(msg.cmd_id, false, {error = "no obstacle-free flat stage within 6.5m"})
           end
 
+        elseif cmd == "find_clear_multi_stage" then
+          local basep = safe_native("ENTITY::GET_ENTITY_COORDS", me, true) or {x=0, y=0, z=0}
+          local n_actors = math.max(2, math.min(4, math.floor(msg.num_actors or 4)))
+          local sep = (msg.min_sep or msg.sep_m or 1.65) + 0.0
+          local wall_r = (msg.wall_margin or 1.20) + 0.0
+          local layout = msg.layout or "quad_zone"
+          local approach_d = (msg.approach_dist or 4.0) + 0.0
+          local default_cam_d = (layout == "corridor_shop") and 3.40 or ((n_actors >= 3) and 4.25 or 2.85)
+          local cam_d = (msg.cam_dist or default_cam_d) + 0.0
+          local cam_h = (n_actors >= 3) and 1.78 or 1.48
+
+          -- Local (du along stage axis u, dn along camera-facing normal cam_dir) offsets
+          local local_offsets = {}
+          if layout == "corridor_shop" then
+            if n_actors == 2 then
+              local_offsets = {{-0.50 * sep, 0.0}, {0.50 * sep, 0.0}}
+            elseif n_actors == 3 then
+              local_offsets = {{-0.50 * sep, 0.0}, {0.50 * sep, 0.0}, {-1.35 * sep, -0.58 * sep}}
+            else
+              local_offsets = {{-0.50 * sep, 0.0}, {0.50 * sep, 0.0}, {-1.35 * sep, -0.58 * sep}, {1.35 * sep, -0.58 * sep}}
+            end
+          elseif layout == "semicircle" then
+            if n_actors == 2 then
+              local_offsets = {{-0.55 * sep, 0.0}, {0.55 * sep, 0.0}}
+            elseif n_actors == 3 then
+              local r3 = 0.86 * sep
+              local s75, c75 = math.sin(math.rad(75)), math.cos(math.rad(75))
+              local_offsets = {
+                {-r3 * s75, -r3 * c75 + 0.40 * sep},
+                {0.0,       -r3       + 0.40 * sep},
+                { r3 * s75, -r3 * c75 + 0.40 * sep},
+              }
+            else
+              local r4 = 1.24 * sep
+              local s75, c75 = math.sin(math.rad(75)), math.cos(math.rad(75))
+              local s25, c25 = math.sin(math.rad(25)), math.cos(math.rad(25))
+              local_offsets = {
+                {-r4 * s75, -r4 * c75 + 0.58 * sep},
+                {-r4 * s25, -r4 * c25 + 0.58 * sep},
+                { r4 * s25, -r4 * c25 + 0.58 * sep},
+                { r4 * s75, -r4 * c75 + 0.58 * sep},
+              }
+            end
+          else -- "quad_zone"
+            if n_actors == 2 then
+              local_offsets = {{-0.55 * sep, 0.0}, {0.55 * sep, 0.0}}
+            elseif n_actors == 3 then
+              local_offsets = {{-0.85 * sep, 0.25 * sep}, {0.0, -0.68 * sep}, {0.85 * sep, 0.25 * sep}}
+            else
+              local_offsets = {
+                {-1.05 * sep,  0.38 * sep},
+                {-0.54 * sep, -0.66 * sep},
+                { 0.54 * sep, -0.66 * sep},
+                { 1.05 * sep,  0.38 * sep},
+              }
+            end
+          end
+
+          local found = nil
+          local radii = {0.0, 2.5, 5.5, 8.5, 11.5}
+          local dirs = {0.0, 0.7854, 1.5708, 2.3562, 3.1416, 3.9270, 4.7124, 5.4978}
+          local axes = (layout == "corridor_shop")
+            and {0.0, 0.7854, 1.5708, 2.3562, 3.1416, 3.9270, 4.7124, 5.4978}
+            or  {0.0, 0.7854, 1.5708, 2.3562}
+
+          for _, rad in ipairs(radii) do
+            if found then break end
+            if rad > 0.0 then vh.wait(0) end
+            local d_list = (rad == 0.0) and {0.0} or dirs
+            for _, da in ipairs(d_list) do
+              if found then break end
+              local cx = basep.x + math.cos(da) * rad
+              local cy = basep.y + math.sin(da) * rad
+              local cz = basep.z
+              for _, ax in ipairs(axes) do
+                if found then break end
+                local ux, uy = math.cos(ax), math.sin(ax)
+                local nx, ny = -uy, ux
+                for _, sign in ipairs({1.0, -1.0}) do
+                  local cdx, cdy = nx * sign, ny * sign
+                  local pts = {}
+                  local min_clr = 99.0
+                  local min_z, max_z = 1e9, -1e9
+                  local all_ok = true
+                  for i = 1, n_actors do
+                    local du, dn = local_offsets[i][1], local_offsets[i][2]
+                    local cand = {
+                      x = cx + ux * du + cdx * dn,
+                      y = cy + uy * du + cdy * dn,
+                      z = cz,
+                    }
+                    local ok_p, clr_p, gz_p = probe_spot_clearance(cand, wall_r)
+                    if not ok_p then
+                      all_ok = false
+                      break
+                    end
+                    if clr_p < min_clr then min_clr = clr_p end
+                    if gz_p < min_z then min_z = gz_p end
+                    if gz_p > max_z then max_z = gz_p end
+                    if (max_z - min_z) > 0.25 then
+                      all_ok = false
+                      break
+                    end
+                    pts[i] = {x = cand.x, y = cand.y, z = gz_p}
+                  end
+
+                  -- Verify pairwise unobstructed LOS between all actors
+                  if all_ok then
+                    for i = 1, n_actors do
+                      for j = i + 1, n_actors do
+                        if not has_clear_los(pts[i], pts[j]) then
+                          all_ok = false
+                          break
+                        end
+                      end
+                      if not all_ok then break end
+                    end
+                  end
+
+                  if all_ok then
+                    local sx, sy, sz = 0.0, 0.0, 0.0
+                    for i = 1, n_actors do
+                      sx = sx + pts[i].x
+                      sy = sy + pts[i].y
+                      sz = sz + pts[i].z
+                    end
+                    local sc = {x = sx / n_actors, y = sy / n_actors, z = sz / n_actors}
+
+                    -- Verify unobstructed camera anchor with LOS to stage center and every actor
+                    local cam_pt = {x = sc.x + cdx * cam_d, y = sc.y + cdy * cam_d, z = sc.z + cam_h}
+                    local cam_ok = true
+                    local ch_c = vh.raycast({x = sc.x, y = sc.y, z = sc.z + 0.95}, cam_pt, {options = 7, flags = -1})
+                    if ch_c and ch_c.pos then
+                      cam_ok = false
+                    else
+                      for i = 1, n_actors do
+                        local ch_i = vh.raycast({x = pts[i].x, y = pts[i].y, z = pts[i].z + 1.05}, cam_pt, {options = 7, flags = -1})
+                        if ch_i and ch_i.pos then
+                          cam_ok = false
+                          break
+                        end
+                      end
+                    end
+
+                    -- For corridor_shop, also verify a 4.0m obstacle-free flat walking approach corridor!
+                    local approach_out = nil
+                    local companion_out = nil
+                    local depart_out = nil
+                    local cam_app_pt = cam_pt
+                    if cam_ok and layout == "corridor_shop" then
+                      local app_cand = {
+                        x = pts[1].x - ux * approach_d,
+                        y = pts[1].y - uy * approach_d,
+                        z = pts[1].z,
+                      }
+                      local ok_a, clr_a, gz_a = probe_spot_clearance(app_cand, math.max(0.95, wall_r - 0.15))
+                      if not ok_a or math.abs(gz_a - sc.z) > 0.30 then
+                        cam_ok = false
+                      else
+                        local app_pt = {x = app_cand.x, y = app_cand.y, z = gz_a}
+                        local mid_app = {x = 0.5 * (app_pt.x + pts[1].x), y = 0.5 * (app_pt.y + pts[1].y), z = 0.5 * (app_pt.z + pts[1].z)}
+                        local ok_m, _, gz_m = probe_spot_clearance(mid_app, 0.85)
+                        -- Low knee-height (0.45m) + waist-height (0.90m) raycast to reject railings, wheelchair ramps, benches & planters!
+                        local low_hit1 = vh.raycast({x = app_pt.x, y = app_pt.y, z = app_pt.z + 0.45}, {x = pts[1].x, y = pts[1].y, z = pts[1].z + 0.45}, {options = 7, flags = -1})
+                        local low_hit2 = vh.raycast({x = app_pt.x, y = app_pt.y, z = app_pt.z + 0.90}, {x = pts[1].x, y = pts[1].y, z = pts[1].z + 0.90}, {options = 7, flags = -1})
+                        local low_hit3 = vh.raycast({x = pts[1].x, y = pts[1].y, z = pts[1].z + 0.45}, {x = pts[2].x, y = pts[2].y, z = pts[2].z + 0.45}, {options = 7, flags = -1})
+                        local corridor_blocked = (low_hit1 and low_hit1.pos) or (low_hit2 and low_hit2.pos) or (low_hit3 and low_hit3.pos)
+                        if (not ok_m) or (math.abs(gz_m - sc.z) > 0.25) or corridor_blocked or (not has_clear_los(app_pt, pts[1])) then
+                          cam_ok = false
+                        else
+                          if clr_a < min_clr then min_clr = clr_a end
+                          local app_h = math.atan(-(pts[1].x - app_pt.x), (pts[1].y - app_pt.y)) % (2.0 * math.pi)
+                          approach_out = {x = app_pt.x, y = app_pt.y, z = app_pt.z, heading = app_h}
+
+                          -- Companion start beside approach_start (for 3p walk-and-talk!)
+                          local comp_cands = {
+                            {x = app_pt.x - ux * 0.35 - cdx * 1.05, y = app_pt.y - uy * 0.35 - cdy * 1.05, z = app_pt.z},
+                            {x = app_pt.x - ux * 0.35 + cdx * 1.05, y = app_pt.y - uy * 0.35 + cdy * 1.05, z = app_pt.z},
+                            {x = app_pt.x - ux * 1.15,              y = app_pt.y - uy * 1.15,              z = app_pt.z},
+                          }
+                          for _, cc in ipairs(comp_cands) do
+                            local ok_c, _, gz_c = probe_spot_clearance(cc, 0.85)
+                            if ok_c and math.abs(gz_c - app_pt.z) <= 0.30 then
+                              local cp = {x = cc.x, y = cc.y, z = gz_c}
+                              local tgt_cp = (n_actors >= 3) and pts[3] or pts[1]
+                              if has_clear_los(cp, tgt_cp) then
+                                companion_out = {x = cp.x, y = cp.y, z = cp.z, heading = app_h}
+                                break
+                              end
+                            end
+                          end
+                          if not companion_out then
+                            companion_out = {x = app_pt.x - ux * 0.35 - cdx * 1.00, y = app_pt.y - uy * 0.35 - cdy * 1.00, z = app_pt.z, heading = app_h}
+                          end
+
+                          -- Guaranteed obstacle-free departure waypoint along the verified corridor
+                          local dep_cand = {x = pts[1].x - ux * math.min(3.2, approach_d * 0.85), y = pts[1].y - uy * math.min(3.2, approach_d * 0.85), z = gz_m}
+                          depart_out = {x = dep_cand.x, y = dep_cand.y, z = dep_cand.z}
+
+                          -- Optional walking-approach tracking camera midway along corridor
+                          local ca_cand = {
+                            x = mid_app.x + cdx * (cam_d * 0.98),
+                            y = mid_app.y + cdy * (cam_d * 0.98),
+                            z = gz_m + 1.55,
+                          }
+                          local ch_a1 = vh.raycast({x = mid_app.x, y = mid_app.y, z = gz_m + 1.0}, ca_cand, {options = 7, flags = -1})
+                          local ch_a2 = vh.raycast({x = app_pt.x, y = app_pt.y, z = app_pt.z + 1.0}, ca_cand, {options = 7, flags = -1})
+                          if not (ch_a1 and ch_a1.pos) and not (ch_a2 and ch_a2.pos) then
+                            cam_app_pt = ca_cand
+                          end
+                        end
+                      end
+                    end
+
+                    if cam_ok then
+                      -- Pick clear alternate 3/4 camera vantage
+                      local alt_pt = cam_pt
+                      for _, alt_s in ipairs({1.0, -1.0}) do
+                        local ac = {
+                          x = sc.x + (cdx * 0.76 + ux * 0.65 * alt_s) * cam_d,
+                          y = sc.y + (cdy * 0.76 + uy * 0.65 * alt_s) * cam_d,
+                          z = sc.z + cam_h + 0.12,
+                        }
+                        local ch_alt = vh.raycast({x = sc.x, y = sc.y, z = sc.z + 0.95}, ac, {options = 7, flags = -1})
+                        if not (ch_alt and ch_alt.pos) then
+                          alt_pt = ac
+                          break
+                        end
+                      end
+
+                      -- Compute natural inward/interaction headings for every actor
+                      local spots_out = {}
+                      for i = 1, n_actors do
+                        local ft = sc
+                        if layout == "corridor_shop" then
+                          if i == 1 then ft = pts[2]
+                          elseif i == 2 then ft = pts[1]
+                          elseif i == 3 then ft = pts[2]
+                          else ft = pts[1] end
+                        end
+                        local hi = math.atan(-(ft.x - pts[i].x), (ft.y - pts[i].y)) % (2.0 * math.pi)
+                        spots_out[i] = {
+                          x = pts[i].x,
+                          y = pts[i].y,
+                          z = pts[i].z,
+                          heading = hi,
+                        }
+                      end
+
+                      if not approach_out then
+                        approach_out = {x = spots_out[1].x, y = spots_out[1].y, z = spots_out[1].z, heading = spots_out[1].heading}
+                      end
+                      local min_clr_r = math.floor(min_clr * 100) / 100
+                      found = {
+                        layout = layout,
+                        num_actors = n_actors,
+                        spots = spots_out,
+                        approach_start = approach_out,
+                        companion_start = companion_out,
+                        depart_end = depart_out,
+                        stage_center = {x = sc.x, y = sc.y, z = sc.z},
+                        cam_anchor = {x = cam_pt.x, y = cam_pt.y, z = cam_pt.z},
+                        cam_pos = {cam_pt.x, cam_pt.y, cam_pt.z},
+                        cam_pos_alt = {alt_pt.x, alt_pt.y, alt_pt.z},
+                        cam_approach_pos = {cam_app_pt.x, cam_app_pt.y, cam_app_pt.z},
+                        cam_lookat = {sc.x, sc.y, sc.z + 0.92},
+                        min_clearance = min_clr_r,
+                        min_clearance_m = min_clr_r,
+                        z_diff_m = math.floor((max_z - min_z) * 1000) / 1000,
+                      }
+                      break
+                    end
+                  end
+                end
+              end
+            end
+          end
+          if found then
+            reply(msg.cmd_id, true, found)
+          else
+            reply(msg.cmd_id, false, {error = "no obstacle-free multi-actor stage within 11.5m", layout = layout, num_actors = n_actors})
+          end
+
         elseif cmd == "clear_stage_obstacles" then
           local c = msg.center
           local center = c and {x = c[1], y = c[2], z = c[3]} or (safe_native("ENTITY::GET_ENTITY_COORDS", me, true) or {x=0,y=0,z=0})
@@ -1552,23 +1835,100 @@ local function run_agent_director_loop()
             local ped = entry.ped
             safe_native("ENTITY::FREEZE_ENTITY_POSITION", ped, false)
             safe_native("TASK::CLEAR_PED_TASKS", ped, true, false)
-            local speed = msg.speed or 1.15
-            local dur = msg.duration_ms or 3500
-            if msg.target_actor and role_map[msg.target_actor] then
+            local speed = (msg.speed or 1.15) + 0.0
+            local dur = math.floor(msg.duration_ms or 3500)
+            local walk_mode = "none"
+            local walked_to = nil
+            if msg.converse_with and role_map[msg.converse_with] and safe_native("ENTITY::DOES_ENTITY_EXIST", role_map[msg.converse_with].ped) then
+              local tped = role_map[msg.converse_with].ped
+              local stop_d = (msg.stop_dist or 0.55) + 0.0
+              local foff = msg.follow_offset
+              if not foff then
+                -- Keep companion on whichever lateral side of target_ped they currently occupy (zero crossover!)
+                local side_s = 1.0
+                local p_me = safe_native("ENTITY::GET_ENTITY_COORDS", ped, true)
+                local p_tg = safe_native("ENTITY::GET_ENTITY_COORDS", tped, true)
+                local tfwd = safe_native("ENTITY::GET_ENTITY_FORWARD_VECTOR", tped)
+                if p_me and p_tg and tfwd then
+                  local rdot = (p_me.x - p_tg.x) * tfwd.y + (p_me.y - p_tg.y) * (-tfwd.x)
+                  if rdot < 0.0 then side_s = -1.0 end
+                end
+                foff = {1.05 * side_s, -0.30, 0.0}
+              end
+              local ok_walk = false
+              if msg.use_vi_converse == true then
+                -- Exact 13-arg RAGE 9 signature (vEEbbffaffffiE); opt-in since inferred-descriptive
+                ok_walk = pcall(vh.native, "TASK::VI_TASK_FOLLOW_AND_CONVERSE_WITH_PED",
+                  ped, tped, true, false, speed, stop_d, 0, 0.0, 0.0, 0.0, 0.0, 0, nil)
+                if ok_walk then walk_mode = "vi_follow_converse" end
+              end
+              if not ok_walk then
+                -- Corroborated 11-arg RAGE 9 signature (vEEVfifbbbbb): smooth side-by-side companion walk
+                ok_walk = pcall(vh.native, "TASK::TASK_FOLLOW_TO_OFFSET_OF_ENTITY",
+                  ped, tped, {x = foff[1] + 0.0, y = foff[2] + 0.0, z = foff[3] + 0.0},
+                  speed, dur, stop_d, true, false, false, false, false)
+                if ok_walk then walk_mode = "follow_offset" end
+              end
+              if not ok_walk then
+                -- Live-verified 5-arg fallback (vEEiff)
+                safe_native("TASK::TASK_GO_TO_ENTITY", ped, tped, dur, math.max(stop_d, 1.05), speed)
+                walk_mode = "go_to_entity_fallback"
+              end
+              safe_native("TASK::VI_TASK_LOOK_AT", ped, tped, 0, dur, false, 2, 0)
+            elseif msg.world_pos and ((#msg.world_pos >= 3) or (msg.world_pos.x ~= nil and msg.world_pos.y ~= nil)) then
+              local wx = msg.world_pos[1] or msg.world_pos.x or 0.0
+              local wy = msg.world_pos[2] or msg.world_pos.y or 0.0
+              local wz = msg.world_pos[3] or msg.world_pos.z or 0.0
+              local dst = {x = wx + 0.0, y = wy + 0.0, z = wz + 0.0}
+              -- Ground-snap Z safely with rooftop protection
+              local ghit = vh.raycast({x = dst.x, y = dst.y, z = dst.z + 1.5}, {x = dst.x, y = dst.y, z = dst.z - 2.5}, {options = 7, flags = -1})
+              if ghit and ghit.pos and math.abs(ghit.pos.z - dst.z) <= 1.6 then
+                dst.z = ghit.pos.z + 0.04
+              end
+              local tgt_h = 0.0
+              if msg.heading_rad ~= nil then
+                tgt_h = msg.heading_rad + 0.0
+              elseif msg.heading ~= nil then
+                tgt_h = msg.heading + 0.0
+              elseif msg.heading_deg ~= nil then
+                tgt_h = math.rad(msg.heading_deg)
+              end
+              local slide_d = (msg.slide_dist or 0.35) + 0.0
+              if msg.use_navmesh == true then
+                safe_native("TASK::TASK_GO_TO_COORD_ANY_MEANS", ped, dst, speed, nil, false, 0, -1.0)
+                walk_mode = "world_pos_navmesh"
+              else
+                local ok_go = pcall(vh.native, "TASK::TASK_GO_STRAIGHT_TO_COORD",
+                  ped, dst.x, dst.y, dst.z, speed, dur, 0, 0, tgt_h, slide_d, 0)
+                if not ok_go then
+                  safe_native("TASK::TASK_GO_TO_COORD_ANY_MEANS", ped, dst, speed, nil, false, 0, -1.0)
+                  walk_mode = "world_pos_any_means"
+                else
+                  walk_mode = "world_pos"
+                end
+              end
+              if msg.lookat_actor and role_map[msg.lookat_actor] and safe_native("ENTITY::DOES_ENTITY_EXIST", role_map[msg.lookat_actor].ped) then
+                safe_native("TASK::VI_TASK_LOOK_AT", ped, role_map[msg.lookat_actor].ped, 0, dur, false, 2, 0)
+              end
+              walked_to = {dst.x, dst.y, dst.z}
+            elseif msg.target_actor and role_map[msg.target_actor] then
               local tped = role_map[msg.target_actor].ped
-              safe_native("TASK::TASK_GO_TO_ENTITY", ped, tped, dur, msg.stop_dist or 0.95, speed)
-              safe_native("TASK::VI_TASK_LOOK_AT", ped, tped, dur, 0, 2)
+              safe_native("TASK::TASK_GO_TO_ENTITY", ped, tped, dur, (msg.stop_dist or 0.95) + 0.0, speed)
+              safe_native("TASK::VI_TASK_LOOK_AT", ped, tped, 0, dur, false, 2, 0)
+              walk_mode = "target_actor"
             elseif msg.offset then
               local o = msg.offset
-              local dst = safe_native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", ped, {x = o[1], y = o[2], z = o[3]})
+              local dst = safe_native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", ped, {x = o[1] + 0.0, y = o[2] + 0.0, z = o[3] + 0.0})
               if dst then
-                safe_native("TASK::TASK_GO_STRAIGHT_TO_COORD", ped, dst.x, dst.y, dst.z, speed, dur, 0, 0, 0.35, 0, 0)
+                safe_native("TASK::TASK_GO_STRAIGHT_TO_COORD", ped, dst.x, dst.y, dst.z, speed, dur, 0, 0, 0.35, 0.0, 0)
+                walk_mode = "offset"
+                walked_to = {dst.x, dst.y, dst.z}
               end
             end
             if msg.wait_frames and msg.wait_frames > 0 then
               wait_frames(msg.wait_frames)
             end
-            reply(msg.cmd_id, true, {actor = entry.role, walking = true})
+            reply(msg.cmd_id, true, {actor = entry.role, walking = true, mode = walk_mode, target_pos = walked_to})
           end
 
         elseif cmd == "bones" then
@@ -1905,10 +2265,78 @@ local function run_agent_director_loop()
           end
           wait_frames(8)
           local actors = active_actor_list()
+          local do_track = (msg.track_actor ~= nil and #tostring(msg.track_actor) > 0) or (msg.track_mid == true)
+          local track_alpha = (msg.track_smooth or 0.45) + 0.0
+          local track_z_off = (msg.track_z_off or 0.05) + 0.0
+          local dolly_off = nil
+          if do_track and msg.track_dolly == true and cur_cam_cfg and cur_cam_cfg.pos and cur_cam_cfg.target then
+            dolly_off = {
+              x = cur_cam_cfg.pos.x - cur_cam_cfg.target.x,
+              y = cur_cam_cfg.pos.y - cur_cam_cfg.target.y,
+              z = cur_cam_cfg.pos.z - cur_cam_cfg.target.z,
+            }
+          end
+          local function get_ped_torso_pt(ped)
+            local sp = safe_native("PED::GET_PED_BONE_COORDS", ped, BONE_TAGS["SKEL_SPINE2"], {x = 0, y = 0, z = 0})
+            if sp and (math.abs(sp.x) > 0.05 or math.abs(sp.y) > 0.05) then
+              return {x = sp.x, y = sp.y, z = sp.z + track_z_off}
+            end
+            local ep = safe_native("ENTITY::GET_ENTITY_COORDS", ped, true)
+            if ep then return {x = ep.x, y = ep.y, z = ep.z + 0.90 + track_z_off} end
+            return nil
+          end
           local captured = 0
           for fi = 1, num_frames do
+            local re_aimed = false
+            if do_track and cur_cam_cfg and cur_cam_cfg.pos then
+              local live_tgt = nil
+              if msg.track_actor and role_map[msg.track_actor] and safe_native("ENTITY::DOES_ENTITY_EXIST", role_map[msg.track_actor].ped) then
+                live_tgt = get_ped_torso_pt(role_map[msg.track_actor].ped)
+              elseif msg.track_mid == true then
+                local sx, sy, sz, cnt = 0.0, 0.0, 0.0, 0
+                local role_filter = nil
+                if type(msg.track_roles) == "table" and #msg.track_roles > 0 then
+                  role_filter = {}
+                  for _, rn in ipairs(msg.track_roles) do role_filter[rn] = true end
+                end
+                for _, a in ipairs(actors) do
+                  if (not role_filter or role_filter[a.role]) and safe_native("ENTITY::DOES_ENTITY_EXIST", a.ped) then
+                    local tp = get_ped_torso_pt(a.ped)
+                    if tp then
+                      sx, sy, sz, cnt = sx + tp.x, sy + tp.y, sz + tp.z, cnt + 1
+                    end
+                  end
+                end
+                if cnt > 0 then
+                  live_tgt = {x = sx / cnt, y = sy / cnt, z = sz / cnt}
+                end
+              end
+              if live_tgt then
+                local prev = cur_cam_cfg.target or live_tgt
+                local a_ema = (fi == 1) and 1.0 or track_alpha
+                local sm_tgt = {
+                  x = prev.x + (live_tgt.x - prev.x) * a_ema,
+                  y = prev.y + (live_tgt.y - prev.y) * a_ema,
+                  z = prev.z + (live_tgt.z - prev.z) * a_ema,
+                }
+                local cam_p = cur_cam_cfg.pos
+                if dolly_off then
+                  local cand_p = {x = sm_tgt.x + dolly_off.x, y = sm_tgt.y + dolly_off.y, z = sm_tgt.z + dolly_off.z}
+                  local dhit = vh.raycast(sm_tgt, cand_p, {options = 7, flags = -1})
+                  if not (dhit and dhit.pos) then
+                    cam_p = cand_p
+                    cur_cam_cfg.pos = cam_p
+                  end
+                end
+                cur_cam_cfg.target = sm_tgt
+                move_rig_cam(cam_p, sm_tgt, cur_cam_cfg.fov or 45.0, cur_cam_cfg.roll_deg or 0.0)
+                -- Wait 1 frame so GPU world_to_view & GET_FINAL_RENDERED_CAM_* match the updated aim sub-pixel cleanly
+                wait_frames(1)
+                re_aimed = true
+              end
+            end
             -- Self-heal script camera if game idle/intro camera ever attempted to take over!
-            if cur_cam_cfg and cur_cam_cfg.pos and cur_cam_cfg.target then
+            if (not re_aimed) and cur_cam_cfg and cur_cam_cfg.pos and cur_cam_cfg.target then
               local cam_ok = active_cam and safe_native("CAM::DOES_CAM_EXIST", active_cam) and safe_native("CAM::IS_CAM_RENDERING", active_cam)
               if not cam_ok then
                 move_rig_cam(cur_cam_cfg.pos, cur_cam_cfg.target, cur_cam_cfg.fov or 45.0, cur_cam_cfg.roll_deg or 0.0)
@@ -1919,9 +2347,10 @@ local function run_agent_director_loop()
             local meta = build_frame_meta(seq_name, msg.label or "dynamic_burst", cur_cam_cfg, actors)
             local ok_s, _ = trigger_and_wait_capture("full", out_dir, prefix, meta)
             if ok_s then captured = captured + 1 end
-            wait_frames(stride)
+            local rem_stride = re_aimed and math.max(1, stride - 1) or stride
+            wait_frames(rem_stride)
           end
-          reply(msg.cmd_id, captured > 0, {out_dir = out_dir, captured = captured, num_frames = num_frames})
+          reply(msg.cmd_id, captured > 0, {out_dir = out_dir, captured = captured, num_frames = num_frames, tracked = do_track})
 
         elseif cmd == "shoot_cubemap" then
           local cname = msg.name or "hdri_01"
