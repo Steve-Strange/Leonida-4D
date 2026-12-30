@@ -17,7 +17,7 @@ Directly implements all 3 expansion priorities on top of D:\GTA6-MV-Bench (14.7 
   3. Full Multi-Stage Two-Person Collaborative Task-Flow Episodes (every 2nd cycle -> 1080p 8-Panel MP4 + Desktop Showcase!):
      - 6 end-to-end collaborative task flows with real walking approach (`walk_to`), reaching, real physical in-engine
        object handover (`transfer_prop` from Actor 1's hand to Actor 2's hand!), shared-space co-work, dynamic tracking
-       camera, synchronized EGO+EXO keyframes, 42-landmark contact physics, and automatic sync to 50901 Desktop Showcase!
+       camera, synchronized EGO+EXO keyframes, 42-landmark contact physics, and optional local video gallery indexing.
 
 100% safe_everyday_hoi (ZERO weapons, ZERO firearms, ZERO violence).
 Graceful stop: create D:\GTA6-MV-Bench\STOP_CAPTURE.txt anytime.

@@ -2204,7 +2204,6 @@ def stage_aggregate(args: argparse.Namespace) -> None:
     summary = dict(
         schema="leonida4d_sapien_v4_grasp_stability_audit_v1",
         engine="SAPIEN 3.0.3 PhysX 240Hz + libigl Exact Pseudonormal SDF + SMPL-X/MANO + Vulkan RT OptiX AgX",
-        host="50908",
         content_safety="100% everyday objects ONLY (ZERO weapons)",
         objects_order=OBJECTS_ORDER,
         conditions=CONDITIONS,
@@ -2233,11 +2232,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", choices=("worker", "aggregate"), required=True)
     parser.add_argument("--object", choices=OBJECTS_ORDER, default="cordless_drill")
-    parser.add_argument("--bridge-dir", type=Path, default=Path("/mnt/cfs/nqsjuu/projects/gta6_handrender_bridge"))
-    parser.add_argument("--handrender-root", type=Path, default=Path("/mnt/cfs/nqsjuu/projects/handrender/sam3_face_dome_occ_v1"))
-    parser.add_argument("--hdri-dir", type=Path, default=Path("/mnt/cfs/nqsjuu/datasets/gta6_mv_bench/hdris"))
-    parser.add_argument("--trajs-dir", type=Path, default=Path("/var/tmp/handrender/v4_stability_audit/real_trajs"))
-    parser.add_argument("--out-dir", type=Path, default=Path("/var/tmp/handrender/v4_stability_audit/out"))
+    parser.add_argument("--bridge-dir", type=Path, default=Path("./bridge_handrender"))
+    parser.add_argument("--handrender-root", type=Path, default=Path("./third_party/handrender"))
+    parser.add_argument("--hdri-dir", type=Path, default=Path("./data/leonida4d/hdris"))
+    parser.add_argument("--trajs-dir", type=Path, default=Path("./data/leonida4d/v4_stability_audit/real_trajs"))
+    parser.add_argument("--out-dir", type=Path, default=Path("./data/leonida4d/v4_stability_audit/out"))
     parser.add_argument("--skip-render", action="store_true")
     args = parser.parse_args()
 

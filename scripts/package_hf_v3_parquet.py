@@ -53,7 +53,7 @@ INTERNAL_LEAK_PATTERNS = (
     r"[A-Za-z]:\\Users\\",
     r"/var/tmp/handrender",
     r"/mnt/cfs/",
-    r"/home/wangziteng",
+    r"/home/[A-Za-z0-9_.-]+/",
     r"hf_[A-Za-z0-9]{20,}",
 )
 
@@ -1535,12 +1535,12 @@ def run_safety_audit(staging_root: Path) -> Dict[str, Any]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Package Leonida-4D v3.0 Multi-Config Parquet + MLCroissant for HuggingFace")
-    ap.add_argument("--mv-bench-root", type=Path, default=Path(r"D:\GTA6-MV-Bench"))
-    ap.add_argument("--rc-root", type=Path, default=Path(r"E:\Games\GTA6-VIctory\ResearchCapture"))
+    ap.add_argument("--mv-bench-root", type=Path, default=REPO_ROOT / "data" / "leonida4d")
+    ap.add_argument("--rc-root", type=Path, default=REPO_ROOT / "capture")
     ap.add_argument(
         "--showcase-video",
         type=Path,
-        default=Path(r"C:\Users\admin\Desktop\Showcase\02_公司\07_GTA6-MV-Bench_多视角数据采集\videos\03_SAPIEN物理抓取稳定性与防穿模对比_PhysX_Grasp_Stability.mp4"),
+        default=REPO_ROOT / "website" / "assets" / "videos" / "sapien_physx_grasp_stability_216rollouts.mp4",
     )
     ap.add_argument("--old-smplx", type=Path, default=REPO_ROOT / "hf_release_staging" / "track_b_smplx_clean" / "smplx_clean")
     ap.add_argument("--out-dir", type=Path, default=REPO_ROOT / "hf_release_staging_v3")

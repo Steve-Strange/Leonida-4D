@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Zero-shot production SAM3-Adapter (Base-FT-V4-1219-Flywheel / FT-1219) Hand Segmentation Wrapper.
+"""Zero-shot evaluation wrapper for a production prompt-free bilateral hand segmentation model based on SAM3 (FT-1219).
 
-Loads the exact production inference bundle from:
+Loads the SAM3 bilateral hand inference bundle from:
   ./checkpoints/sam3_ft_bundle
 with native SAM3 base checkpoint:
-  /var/tmp/stage_v4_1218_native/native.pt
+  ./checkpoints/sam3_native_base.pt
 
 Supports:
   1. Single-frame prompt-free OD hand detection & segmentation (left/right hands + visibility).
@@ -27,7 +27,7 @@ import numpy as np
 from PIL import Image
 
 DEFAULT_BUNDLE_DIR = Path("./checkpoints/sam3_ft_bundle")
-DEFAULT_NATIVE_PT = Path("/var/tmp/stage_v4_1218_native/native.pt")
+DEFAULT_NATIVE_PT = Path("./checkpoints/sam3_native_base.pt")
 DEFAULT_DEV_DEPS = Path("./third_party/sam3_deps")
 SUITE_ROOT = Path(__file__).resolve().parent
 if str(SUITE_ROOT) not in sys.path:
@@ -46,7 +46,7 @@ def setup_sam3_env(bundle_dir: Path, native_pt: Path, dev_deps: Path) -> None:
 
 
 def preprocess_bgr_for_sam3(img_bgr: np.ndarray, size: int = 1008):
-    """Exact production direct_resize_1008 preprocessing from ftv_video.py:362-364."""
+    """Standard 1008x1008 bilinear resize and [-1, 1] normalization preprocessing for SAM3 inference."""
     import torch
 
     rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
@@ -82,7 +82,7 @@ def render_overlay(
 
 
 class SAM3FT1219ZeroShot:
-    """Clean zero-shot wrapper around production Base-FT-V4-1219-Flywheel."""
+    """Zero-shot wrapper for a production prompt-free bilateral hand segmentation model based on SAM3."""
 
     def __init__(
         self,
@@ -193,9 +193,14 @@ def collect_inputs(args) -> List[Dict]:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Zero-shot SAM3 FT-1219 hand segmentation evaluator")
-    parser.add_argument("--gpu", type=int, default=6)
+    parser = argparse.ArgumentParser(
+        description="Zero-shot evaluator for a production prompt-free bilateral hand segmentation model based on SAM3"
+    )
+    parser.add_argument("--gpu", type=int, default=0)
     parser.add_argument("--precision", choices=("bf16", "fp32"), default="bf16")
+    parser.add_argument("--bundle-dir", type=Path, default=DEFAULT_BUNDLE_DIR)
+    parser.add_argument("--native-pt", type=Path, default=DEFAULT_NATIVE_PT)
+    parser.add_argument("--dev-deps", type=Path, default=DEFAULT_DEV_DEPS)
     parser.add_argument("--verify-only", action="store_true")
     parser.add_argument("--gta6-root", type=str, default=None, help="GTA6-MV-Bench root dir (auto-discovers rgb + hand_mask)")
     parser.add_argument("--input-dir", type=str, default=None)
@@ -211,7 +216,13 @@ def main():
     if "CUDA_VISIBLE_DEVICES" not in os.environ:
         os.environ["CUDA_VISIBLE_DEVICES"] = str(args.gpu)
 
-    runner = SAM3FT1219ZeroShot(device="cuda:0", precision=args.precision)
+    runner = SAM3FT1219ZeroShot(
+        device="cuda:0",
+        precision=args.precision,
+        bundle_dir=args.bundle_dir,
+        native_pt=args.native_pt,
+        dev_deps=args.dev_deps,
+    )
     print(
         f"[SAM3 FT-1219] Loaded {runner.loading_report['model_id']} in {runner.load_seconds:.2f}s | "
         f"strict={runner.loading_report['base']['strict']} ({runner.loading_report['base']['native_keys_loaded']} keys) | "
@@ -221,8 +232,8 @@ def main():
 
     report = {
         "model_id": runner.loading_report["model_id"],
-        "bundle_dir": str(DEFAULT_BUNDLE_DIR),
-        "native_pt": str(DEFAULT_NATIVE_PT),
+        "bundle_dir": str(args.bundle_dir),
+        "native_pt": str(args.native_pt),
         "load_seconds": round(runner.load_seconds, 3),
         "gpu_mem_allocated_mb": round(runner.gpu_mem_mb, 2),
         "base_load_report": runner.loading_report["base"],

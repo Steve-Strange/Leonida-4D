@@ -9,8 +9,7 @@ Scans D:\GTA6-MV-Bench\shadow_raw\shadow_* for all recorded live gameplay clips
   2. For F7 `shadow_sync10_*` clips, ALSO registers a copy in D:\GTA6-MV-Bench\dataset\<clip_id>\
      and appends rows to the multi-view index!
   3. Renders a 1080p 8-panel multi-modal MP4 into D:\GTA6-MV-Bench\videos\<clip_id>_multimodal.mp4
-  4. Runs build_desktop_showcase.py so all new live gameplay/mission clips immediately appear in
-     the 50901 Desktop Showcase!
+  4. Optionally refreshes the local multi-modal video gallery index.
 """
 import argparse
 import concurrent.futures

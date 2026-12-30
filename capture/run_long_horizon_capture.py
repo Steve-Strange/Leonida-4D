@@ -15,7 +15,7 @@ multi-camera keyframes) over isolated static snapshots, with strict multi-layer 
   3. Post-Decode Quantitative Anti-Clipping QA Gate (`audit_episode_clipping`):
      - Verifies actor Z-alignment, 3D inter-actor torso/bone separation (zero body/arm overlap),
        and depth-vs-skeleton wall-clipping ratio across every frame -> writes `clipping_qa.json`.
-     - Only `qa_pass == True` episodes render 1080p 8-Panel MP4s and sync to 50901 Desktop Showcase!
+     - Only `qa_pass == True` episodes render 1080p 8-Panel MP4s and update the local episode gallery.
 
 100% safe_everyday_hoi (ZERO weapons, ZERO firearms, ZERO violence).
 Graceful stop: create D:\GTA6-MV-Bench\STOP_CAPTURE.txt anytime.
