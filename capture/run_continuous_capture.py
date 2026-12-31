@@ -9,7 +9,7 @@ Features:
   - Cycles across 30+ verified dry Leonida landmarks (Vice Beach, Downtown, Little Cuba, Port Gellhorn,
     Key Lento, Ambrosia, Gyms, Hotels, Plazas) with nav.pavement dry-ground snap.
   - Cycles across 7 lighting/weather regimes (Sunrise, Midday, Afternoon, Overcast, Golden Hour, Neon Night, Rain).
-  - Mirrors REAL HandRender calibrated E01-04 & Cube 1.5 camera rigs (azimuth/elev/roll) +
+  - Mirrors REAL HandRender calibrated Dome-12 & Rig-B camera rigs (azimuth/elev/roll) +
     CS2-25K-style Synchronized Multi-Agent EGO POVs + ambient street crowd (nearby_actors)!
   - Captures dynamic continuous bursts (Optical Flow + 58-joint SMPL-X motion export) & 360° Linear HDRIs!
   - Clean graceful stop: create .\data\leonida4d_hdd\STOP_CAPTURE.txt or wait for --max-scenes.
@@ -84,7 +84,7 @@ LIGHTING_PRESETS = [
 ]
 
 # Real HandRender calibrated camera rigs (adapted to 2.6-3.6m multi-person radius)
-E01_04_RIG = [
+DOME12_RIG = [
     {"tag": "e01_c21_front_mid",       "azim": -14.0, "elev": 27.7, "dist": 3.2, "fov": 47.5, "roll":  -4.2},
     {"tag": "e01_c49_front_right_hi",  "azim":  15.9, "elev": 45.5, "dist": 3.5, "fov": 47.2, "roll": -12.7},
     {"tag": "e01_c05_left_side",       "azim": -90.7, "elev": 35.3, "dist": 3.4, "fov": 47.6, "roll":  15.3},
@@ -95,7 +95,7 @@ E01_04_RIG = [
     {"tag": "e01_c64_overhead_r",      "azim":  61.2, "elev": 68.0, "dist": 3.6, "fov": 47.3, "roll":  -2.0},
 ]
 
-CUBE15_RIG = [
+RIG_B = [
     {"tag": "c15_c32_front_ulow",      "azim":   7.0, "elev":  5.5, "dist": 2.6, "fov": 52.0, "roll":   5.3},
     {"tag": "c15_c36_fl_ulow",         "azim": -38.3, "elev":  3.1, "dist": 2.9, "fov": 52.0, "roll":  19.0},
     {"tag": "c15_c43_fr_mid",          "azim":  33.4, "elev": 34.6, "dist": 3.2, "fov": 52.0, "roll": -14.7},
@@ -234,8 +234,8 @@ def main():
 
             lm_name, lm_pos = SCENE_LANDMARKS[(idx - 1) % len(SCENE_LANDMARKS)]
             lt_name, hour, minute, weather = LIGHTING_PRESETS[(idx - 1) % len(LIGHTING_PRESETS)]
-            rig_name = "e01_04" if (idx % 2 == 1) else "cube15"
-            rig = E01_04_RIG if rig_name == "e01_04" else CUBE15_RIG
+            rig_name = "dome12" if (idx % 2 == 1) else "rig_b"
+            rig = DOME12_RIG if rig_name == "dome12" else RIG_B
             seq_name = f"c{idx:03d}_{lm_name}_{lt_name}_{rig_name}"
 
             # Skip if already captured in a prior run (resume-safe!)

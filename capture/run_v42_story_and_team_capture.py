@@ -44,7 +44,7 @@ from agent_director import send_cmd
 from process_dataset import process_sequence
 from render_multimodal_video import build_episode_video
 from stitch_cubemap_hdri import stitch_one_hdri
-from run_continuous_capture import LIGHTING_PRESETS, E01_04_RIG, CUBE15_RIG, free_gb, append_index_rows
+from run_continuous_capture import LIGHTING_PRESETS, DOME12_RIG, RIG_B, free_gb, append_index_rows
 from run_massive_capture_v2 import DarnerSession
 from run_long_horizon_capture import V4_PURE_NATIVE_MACRO_16
 
@@ -981,8 +981,8 @@ def shoot_pure_native_multicam_and_macro(
     roles = [f"actor_{i}" for i in range(1, num_actors + 1)]
     focal_mac = roles[(idx - 1) % len(roles)]
     focal_scen = actor_scens.get(focal_mac, next(iter(actor_scens.values())))
-    rig_name = "e01_04" if (idx % 2 == 1) else "cube15"
-    rig = E01_04_RIG if rig_name == "e01_04" else CUBE15_RIG
+    rig_name = "dome12" if (idx % 2 == 1) else "rig_b"
+    rig = DOME12_RIG if rig_name == "dome12" else RIG_B
 
     mv_seq = f"v4mv{idx:03d}_{pipeline['slug'][:22]}_{loc_slug[:14]}_{lt_name}_{rig_name}"
     mac_seq = f"v4mac{idx:03d}_{pipeline['slug'][:22]}_{focal_scen[:16]}"

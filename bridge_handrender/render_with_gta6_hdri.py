@@ -102,13 +102,13 @@ def build_cameras_for_pose(
     width: int,
     height: int,
 ) -> list[dict[str, Any]]:
-    """Select representative calibrated orbit views from E01-04 or Cube 1.5."""
+    """Select representative calibrated orbit views from Dome-12 or Rig-B."""
     rig_data = json.loads(CALIBRATED_RIGS_JSON.read_text()) if CALIBRATED_RIGS_JSON.is_file() else None
     specs: list[dict[str, Any]] = []
-    if rig_data and rig_name in ("e01_04", "cube15"):
+    if rig_data and rig_name in ("dome12", "rig_b"):
         top8 = rig_data[rig_name]["top8_representative"]
         # Reorder so first 4 views give Front, Left-Side, Front-Right/High, Overhead/Rear
-        order = [0, 2, 1, 6, 3, 4, 5, 7] if rig_name == "e01_04" else [1, 4, 3, 7, 0, 5, 6, 2]
+        order = [0, 2, 1, 6, 3, 4, 5, 7] if rig_name == "dome12" else [1, 4, 3, 7, 0, 5, 6, 2]
         picked = [top8[i] for i in order[: min(n_views, len(top8))]]
         for idx, c in enumerate(picked):
             # Use comfortable tabletop orbit distance (0.95..1.45m) so hands & face fill the frame crisply
@@ -211,7 +211,7 @@ def main() -> None:
     parser.add_argument("--extra-baseline", type=str, default="poly_haven_studio", help="Optional second Poly Haven baseline key (empty to disable)")
     parser.add_argument("--pose-npz", type=Path, default=DEFAULT_SMOKE_BODY, help="SMPL-X body .npz (vertices_m, head_center_m, torso_center_m)")
     parser.add_argument("--frame-idx", type=int, default=8, help="Frame index inside pose-npz")
-    parser.add_argument("--rig", choices=("e01_04", "cube15", "showcase4"), default="e01_04")
+    parser.add_argument("--rig", choices=("dome12", "rig_b", "showcase4"), default="dome12")
     parser.add_argument("--views", type=int, default=4)
     parser.add_argument("--resolution", type=int, default=512)
     parser.add_argument("--spp", type=int, default=32)

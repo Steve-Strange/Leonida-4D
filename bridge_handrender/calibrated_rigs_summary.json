@@ -5,10 +5,10 @@
     "azimuth_deg": "0=front (+Y), +90=right (+X), -90=left (-X), +-180=rear (-Y)",
     "elev_deg": "angle above horizon (0=horizontal, +90=overhead)",
     "roll_deg": "OpenCV camera roll around optical axis (+Z_cam), atan2(-R[0,2], -R[1,2])",
-    "sensor_aspect_note": "Raw E01-04 & Cube 1.5 sensors are portrait 3000x4096 (vfov > hfov). In GTA VI (16:9 landscape), match vfOV or hfOV explicitly and record both."
+    "sensor_aspect_note": "Raw Dome-12 & Rig-B sensors are portrait 3000x4096 (vfov > hfov). In GTA VI (16:9 landscape), match vfOV or hfOV explicitly and record both."
   },
-  "e01_04": {
-    "source_json": "./data/calibrated_rigs/e01_04/E01-04-P07-L03-M01/CAL/calibration_results-0-44-18.json",
+  "dome12": {
+    "source_json": "./data/calibrated_rigs/dome12/calibration_results.json",
     "center_m": [
       0.5516,
       -0.7146,
@@ -27,7 +27,7 @@
     "top8_representative": [
       {
         "camera_id": 21,
-        "reference_sn": "EK52362AAK00021",
+        "reference_sn": "DOME12_CAM_021",
         "role": "front_mid",
         "azimuth_deg": -14.01,
         "elev_deg": 27.73,
@@ -40,7 +40,7 @@
       },
       {
         "camera_id": 49,
-        "reference_sn": "EK52362AAK00049",
+        "reference_sn": "DOME12_CAM_049",
         "role": "front_right_high",
         "azimuth_deg": 15.9,
         "elev_deg": 45.48,
@@ -53,7 +53,7 @@
       },
       {
         "camera_id": 5,
-        "reference_sn": "EK52362AAK00005",
+        "reference_sn": "DOME12_CAM_005",
         "role": "left_side",
         "azimuth_deg": -90.71,
         "elev_deg": 35.26,
@@ -66,7 +66,7 @@
       },
       {
         "camera_id": 62,
-        "reference_sn": "EK52362AAK00062",
+        "reference_sn": "DOME12_CAM_062",
         "role": "rear_right_side_low",
         "azimuth_deg": 109.76,
         "elev_deg": 19.66,
@@ -79,7 +79,7 @@
       },
       {
         "camera_id": 17,
-        "reference_sn": "EK52362AAK00017",
+        "reference_sn": "DOME12_CAM_017",
         "role": "rear_left_low",
         "azimuth_deg": -169.21,
         "elev_deg": 15.76,
@@ -92,7 +92,7 @@
       },
       {
         "camera_id": 45,
-        "reference_sn": "EK52362AAK00045",
+        "reference_sn": "DOME12_CAM_045",
         "role": "rear_right_very_low",
         "azimuth_deg": 147.34,
         "elev_deg": 10.22,
@@ -105,7 +105,7 @@
       },
       {
         "camera_id": 25,
-        "reference_sn": "EK52362AAK00025",
+        "reference_sn": "DOME12_CAM_025",
         "role": "front_left_overhead",
         "azimuth_deg": -30.59,
         "elev_deg": 76.66,
@@ -118,7 +118,7 @@
       },
       {
         "camera_id": 64,
-        "reference_sn": "EK52362AAK00064",
+        "reference_sn": "DOME12_CAM_064",
         "role": "right_overhead",
         "azimuth_deg": 61.24,
         "elev_deg": 76.81,
@@ -133,7 +133,7 @@
     "all_12_cameras": [
       {
         "camera_id": 5,
-        "reference_sn": "EK52362AAK00005",
+        "reference_sn": "DOME12_CAM_005",
         "role": "left_side",
         "azimuth_deg": -90.71,
         "elev_deg": 35.26,
@@ -146,7 +146,7 @@
       },
       {
         "camera_id": 17,
-        "reference_sn": "EK52362AAK00017",
+        "reference_sn": "DOME12_CAM_017",
         "role": "rear_left_low",
         "azimuth_deg": -169.21,
         "elev_deg": 15.76,
@@ -159,7 +159,7 @@
       },
       {
         "camera_id": 19,
-        "reference_sn": "EK52362AAK00019",
+        "reference_sn": "DOME12_CAM_019",
         "role": "front_left_high",
         "azimuth_deg": -41.13,
         "elev_deg": 47.58,
@@ -172,7 +172,7 @@
       },
       {
         "camera_id": 21,
-        "reference_sn": "EK52362AAK00021",
+        "reference_sn": "DOME12_CAM_021",
         "role": "front_mid",
         "azimuth_deg": -14.01,
         "elev_deg": 27.73,
@@ -185,7 +185,7 @@
       },
       {
         "camera_id": 25,
-        "reference_sn": "EK52362AAK00025",
+        "reference_sn": "DOME12_CAM_025",
         "role": "front_left_overhead",
         "azimuth_deg": -30.59,
         "elev_deg": 76.66,
@@ -198,7 +198,7 @@
       },
       {
         "camera_id": 45,
-        "reference_sn": "EK52362AAK00045",
+        "reference_sn": "DOME12_CAM_045",
         "role": "rear_right_very_low",
         "azimuth_deg": 147.34,
         "elev_deg": 10.22,
@@ -211,7 +211,7 @@
       },
       {
         "camera_id": 49,
-        "reference_sn": "EK52362AAK00049",
+        "reference_sn": "DOME12_CAM_049",
         "role": "front_right_high",
         "azimuth_deg": 15.9,
         "elev_deg": 45.48,
@@ -224,7 +224,7 @@
       },
       {
         "camera_id": 56,
-        "reference_sn": "EK52362AAK00056",
+        "reference_sn": "DOME12_CAM_056",
         "role": "left_overhead",
         "azimuth_deg": -91.93,
         "elev_deg": 76.81,
@@ -237,7 +237,7 @@
       },
       {
         "camera_id": 61,
-        "reference_sn": "EK52362AAK00061",
+        "reference_sn": "DOME12_CAM_061",
         "role": "rear_left_mid_low",
         "azimuth_deg": -131.14,
         "elev_deg": 20.38,
@@ -250,7 +250,7 @@
       },
       {
         "camera_id": 62,
-        "reference_sn": "EK52362AAK00062",
+        "reference_sn": "DOME12_CAM_062",
         "role": "rear_right_side_low",
         "azimuth_deg": 109.76,
         "elev_deg": 19.66,
@@ -263,7 +263,7 @@
       },
       {
         "camera_id": 63,
-        "reference_sn": "EK52362AAK00063",
+        "reference_sn": "DOME12_CAM_063",
         "role": "front_right_side",
         "azimuth_deg": 66.27,
         "elev_deg": 34.32,
@@ -276,7 +276,7 @@
       },
       {
         "camera_id": 64,
-        "reference_sn": "EK52362AAK00064",
+        "reference_sn": "DOME12_CAM_064",
         "role": "right_overhead",
         "azimuth_deg": 61.24,
         "elev_deg": 76.81,
@@ -289,8 +289,8 @@
       }
     ]
   },
-  "cube15": {
-    "source_json": "./data/calibrated_rigs/cube15/E01-03-P05-L03-M01-D-003/calibration/lustage_calibration.json",
+  "rig_b": {
+    "source_json": "./data/calibrated_rigs/rig_b/calibration_results.json",
     "center_m": [
       0.1094,
       0.5753,
@@ -310,7 +310,7 @@
     "top8_representative": [
       {
         "camera_id": 32,
-        "reference_sn": "EK52362AAK00032",
+        "reference_sn": "RIGB_CAM_032",
         "role": "front_ultra_low",
         "azimuth_deg": 7.01,
         "elev_deg": 5.52,
@@ -321,7 +321,7 @@
       },
       {
         "camera_id": 35,
-        "reference_sn": "EK52362AAK00035",
+        "reference_sn": "RIGB_CAM_035",
         "role": "front_mid_inverted_roll",
         "azimuth_deg": -1.63,
         "elev_deg": 25.62,
@@ -332,7 +332,7 @@
       },
       {
         "camera_id": 36,
-        "reference_sn": "EK52362AAK00036",
+        "reference_sn": "RIGB_CAM_036",
         "role": "front_left_ultra_low",
         "azimuth_deg": -38.28,
         "elev_deg": 3.13,
@@ -343,7 +343,7 @@
       },
       {
         "camera_id": 43,
-        "reference_sn": "EK52362AAK00043",
+        "reference_sn": "RIGB_CAM_043",
         "role": "front_right_mid",
         "azimuth_deg": 33.43,
         "elev_deg": 34.62,
@@ -354,7 +354,7 @@
       },
       {
         "camera_id": 60,
-        "reference_sn": "EK52362AAK00060",
+        "reference_sn": "RIGB_CAM_060",
         "role": "left_side_low",
         "azimuth_deg": -69.75,
         "elev_deg": 19.69,
@@ -365,7 +365,7 @@
       },
       {
         "camera_id": 58,
-        "reference_sn": "EK52362AAK00058",
+        "reference_sn": "RIGB_CAM_058",
         "role": "right_side_mid_high",
         "azimuth_deg": 76.84,
         "elev_deg": 36.6,
@@ -376,7 +376,7 @@
       },
       {
         "camera_id": 26,
-        "reference_sn": "EK52362AAK00026",
+        "reference_sn": "RIGB_CAM_026",
         "role": "rear_right_high",
         "azimuth_deg": 133.98,
         "elev_deg": 48.2,
@@ -387,7 +387,7 @@
       },
       {
         "camera_id": 12,
-        "reference_sn": "EK52362AAK00012",
+        "reference_sn": "RIGB_CAM_012",
         "role": "front_overhead_inverted_roll",
         "azimuth_deg": -8.74,
         "elev_deg": 61.49,
@@ -400,7 +400,7 @@
     "all_12_cameras": [
       {
         "camera_id": 3,
-        "reference_sn": "EK52362AAK00003",
+        "reference_sn": "RIGB_CAM_003",
         "role": "left_mid_inverted_roll",
         "azimuth_deg": -64.12,
         "elev_deg": 35.16,
@@ -411,7 +411,7 @@
       },
       {
         "camera_id": 12,
-        "reference_sn": "EK52362AAK00012",
+        "reference_sn": "RIGB_CAM_012",
         "role": "front_overhead_inverted_roll",
         "azimuth_deg": -8.74,
         "elev_deg": 61.49,
@@ -422,7 +422,7 @@
       },
       {
         "camera_id": 26,
-        "reference_sn": "EK52362AAK00026",
+        "reference_sn": "RIGB_CAM_026",
         "role": "rear_right_high",
         "azimuth_deg": 133.98,
         "elev_deg": 48.2,
@@ -433,7 +433,7 @@
       },
       {
         "camera_id": 28,
-        "reference_sn": "EK52362AAK00028",
+        "reference_sn": "RIGB_CAM_028",
         "role": "front_left_low_roll90",
         "azimuth_deg": -33.71,
         "elev_deg": 23.12,
@@ -444,7 +444,7 @@
       },
       {
         "camera_id": 30,
-        "reference_sn": "EK52362AAK00030",
+        "reference_sn": "RIGB_CAM_030",
         "role": "right_high_inverted_roll",
         "azimuth_deg": 66.97,
         "elev_deg": 51.78,
@@ -455,7 +455,7 @@
       },
       {
         "camera_id": 32,
-        "reference_sn": "EK52362AAK00032",
+        "reference_sn": "RIGB_CAM_032",
         "role": "front_ultra_low",
         "azimuth_deg": 7.01,
         "elev_deg": 5.52,
@@ -466,7 +466,7 @@
       },
       {
         "camera_id": 35,
-        "reference_sn": "EK52362AAK00035",
+        "reference_sn": "RIGB_CAM_035",
         "role": "front_mid_inverted_roll",
         "azimuth_deg": -1.63,
         "elev_deg": 25.62,
@@ -477,7 +477,7 @@
       },
       {
         "camera_id": 36,
-        "reference_sn": "EK52362AAK00036",
+        "reference_sn": "RIGB_CAM_036",
         "role": "front_left_ultra_low",
         "azimuth_deg": -38.28,
         "elev_deg": 3.13,
@@ -488,7 +488,7 @@
       },
       {
         "camera_id": 43,
-        "reference_sn": "EK52362AAK00043",
+        "reference_sn": "RIGB_CAM_043",
         "role": "front_right_mid",
         "azimuth_deg": 33.43,
         "elev_deg": 34.62,
@@ -499,7 +499,7 @@
       },
       {
         "camera_id": 52,
-        "reference_sn": "EK52362AAK00052",
+        "reference_sn": "RIGB_CAM_052",
         "role": "front_right_low",
         "azimuth_deg": 44.31,
         "elev_deg": 13.64,
@@ -510,7 +510,7 @@
       },
       {
         "camera_id": 58,
-        "reference_sn": "EK52362AAK00058",
+        "reference_sn": "RIGB_CAM_058",
         "role": "right_side_mid_high",
         "azimuth_deg": 76.84,
         "elev_deg": 36.6,
@@ -521,7 +521,7 @@
       },
       {
         "camera_id": 60,
-        "reference_sn": "EK52362AAK00060",
+        "reference_sn": "RIGB_CAM_060",
         "role": "left_side_low",
         "azimuth_deg": -69.75,
         "elev_deg": 19.69,

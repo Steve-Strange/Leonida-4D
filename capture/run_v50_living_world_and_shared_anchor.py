@@ -54,7 +54,7 @@ from agent_director import send_cmd
 from process_dataset import process_sequence
 from render_multimodal_video import build_episode_video
 from stitch_cubemap_hdri import stitch_one_hdri
-from run_continuous_capture import LIGHTING_PRESETS, E01_04_RIG, CUBE15_RIG, free_gb, append_index_rows
+from run_continuous_capture import LIGHTING_PRESETS, DOME12_RIG, RIG_B, free_gb, append_index_rows
 from run_massive_capture_v2 import DarnerSession
 from run_long_horizon_capture import V4_PURE_NATIVE_MACRO_16
 
@@ -544,8 +544,8 @@ def shoot_sync_milestone_and_dome(
             }, timeout_s=150.0)
 
         # 2. Full 10-cam Synchronized Multi-View Dome (`v5mvXXX_...`)
-        rig_name = "e01_04" if (idx % 2 == 1) else "cube15"
-        rig = E01_04_RIG if rig_name == "e01_04" else CUBE15_RIG
+        rig_name = "dome12" if (idx % 2 == 1) else "rig_b"
+        rig = DOME12_RIG if rig_name == "dome12" else RIG_B
         mv_seq = f"v5mv{idx:03d}_{family[:16]}_{loc_slug[:14]}_{lt_name}_{rig_name}"
 
         for ea, ta, etag in ((ego_a1, ego_t1, f"ego01_{ego_a1}"), (ego_a2, ego_t2, f"ego02_{ego_a2}")):

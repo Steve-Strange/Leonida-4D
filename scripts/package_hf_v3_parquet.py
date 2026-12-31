@@ -442,7 +442,7 @@ def build_config_multiview_dome(mv_dataset_root: Path, rc_dataset_root: Path, ou
         if not ann_files:
             continue
         seq_count += 1
-        rig_type = "cube15" if "cube15" in d.name else ("e01_04" if "e01_04" in d.name else "multi_cam_dome")
+        rig_type = "rig_b" if "rig_b" in d.name else ("dome12" if "dome12" in d.name else "multi_cam_dome")
         split_name = "test_cross_lighting" if d.name in UNSEEN_LIGHTING_SEQS else "train"
         for idx, ap in enumerate(ann_files):
             a = json.loads(ap.read_text(encoding="utf-8"))
@@ -1400,7 +1400,7 @@ def write_croissant_json(staging_root: Path, stats: Dict[str, Any]) -> None:
                 "description": f"{stats['multiview_dome_geometry']['rows']} calibrated multi-view 2xEGO+8xEXO dome frames across {stats['multiview_dome_geometry']['sequences']} sequences",
                 "field": [
                     field_def("multiview_dome_geometry", "sequence_id", "sc:Text", "Multi-view dome sequence ID", "pq_multiview_dome"),
-                    field_def("multiview_dome_geometry", "rig_type", "sc:Text", "Dome camera rig layout (e01_04, cube15, multi_cam_dome)", "pq_multiview_dome"),
+                    field_def("multiview_dome_geometry", "rig_type", "sc:Text", "Dome camera rig layout (dome12, rig_b, multi_cam_dome)", "pq_multiview_dome"),
                     field_def("multiview_dome_geometry", "view_type", "sc:Text", "ego or exo camera", "pq_multiview_dome"),
                     field_def("multiview_dome_geometry", "reproj_err_px", "sc:Float", "Median 3D-to-2D bone reprojection error (px)", "pq_multiview_dome"),
                     field_def("multiview_dome_geometry", "camera_K_json", "sc:Text", "Camera intrinsics JSON", "pq_multiview_dome"),

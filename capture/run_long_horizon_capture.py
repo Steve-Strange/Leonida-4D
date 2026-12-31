@@ -36,7 +36,7 @@ from agent_director import send_cmd
 from process_dataset import process_sequence
 from render_multimodal_video import build_episode_video
 from stitch_cubemap_hdri import stitch_one_hdri
-from run_continuous_capture import LIGHTING_PRESETS, E01_04_RIG, CUBE15_RIG, free_gb, append_index_rows
+from run_continuous_capture import LIGHTING_PRESETS, DOME12_RIG, RIG_B, free_gb, append_index_rows
 from run_massive_capture_v2 import DarnerSession
 
 # Slightly wider pure-native macro turntable (0.56-0.60m) so actor's chest/shoulder NEVER occludes the held prop!
@@ -440,8 +440,8 @@ def shoot_pure_native_multicam_and_macro(
       1. 10-Camera Synchronized Pure-Native Multi-View Dome (`v4mvXXX_...`, 2 EGO + 8 EXO + exact masks)
       2. 16-View Pure-Native Hand+Object Macro Turntable (`v4macXXX_...`, 0.56-0.60m, zero static attach!)
     """
-    rig_name = "e01_04" if (idx % 2 == 1) else "cube15"
-    rig = E01_04_RIG if rig_name == "e01_04" else CUBE15_RIG
+    rig_name = "dome12" if (idx % 2 == 1) else "rig_b"
+    rig = DOME12_RIG if rig_name == "dome12" else RIG_B
     mv_seq = f"v4mv{idx:03d}_{task['slug'][:22]}_{loc_slug[:14]}_{lt_name}_{rig_name}"
     mac_seq = f"v4mac{idx:03d}_{task['slug'][:22]}_{s1[:16]}"
     action_lbl = f"native:{s1}+{s2}"[:64]

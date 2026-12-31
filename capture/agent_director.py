@@ -105,7 +105,7 @@ def main():
     p_cam.add_argument("--elev", type=float, default=12.0)
     p_cam.add_argument("--dist", type=float, default=2.6)
     p_cam.add_argument("--z-off", type=float, default=0.1)
-    p_cam.add_argument("--roll", type=float, default=0.0, help="Camera roll degrees (Cube 1.5 / E01-04 style)")
+    p_cam.add_argument("--roll", type=float, default=0.0, help="Camera roll degrees (Rig-B / Dome-12 style)")
     p_cam.add_argument("--pos", type=str, default=None)
     p_cam.add_argument("--lookat", type=str, default=None)
     p_cam.add_argument("--fov", type=float, default=45.0)

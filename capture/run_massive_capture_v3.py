@@ -36,7 +36,7 @@ from agent_director import send_cmd, IPC_DIR
 from process_dataset import process_sequence
 from render_multimodal_video import build_episode_video
 from stitch_cubemap_hdri import stitch_one_hdri
-from run_continuous_capture import LIGHTING_PRESETS, E01_04_RIG, CUBE15_RIG, free_gb, append_index_rows
+from run_continuous_capture import LIGHTING_PRESETS, DOME12_RIG, RIG_B, free_gb, append_index_rows
 from run_massive_capture_v2 import DarnerSession, MACRO_16_VIEWS
 
 RC_ROOT = Path(r"E:\Games\GTA6-VIctory\ResearchCapture")
@@ -491,8 +491,8 @@ def main():
 
             loc = LOCATIONS_70[(idx - 1) % len(LOCATIONS_70)]
             lt_name, hour, minute, weather = LIGHTING_PRESETS[(idx - 1) % len(LIGHTING_PRESETS)]
-            rig_name = "e01_04" if (idx % 2 == 1) else "cube15"
-            rig = E01_04_RIG if rig_name == "e01_04" else CUBE15_RIG
+            rig_name = "dome12" if (idx % 2 == 1) else "rig_b"
+            rig = DOME12_RIG if rig_name == "dome12" else RIG_B
             seq_name = f"v3_{idx:03d}_{loc['slug']}_{lt_name}_{rig_name}"
 
             if (HDD_DATASET / seq_name / "annotations").exists() and any((HDD_DATASET / seq_name / "annotations").glob("*.json")):
